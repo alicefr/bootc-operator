@@ -21,6 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	"github.com/bootc-dev/bootc-operator/internal/image"
 	"github.com/bootc-dev/bootc-operator/internal/karpenter"
@@ -278,7 +279,7 @@ func (r *BootcNodePoolReconciler) driveRollout(
 	// the annotation written by assignRebootSlot persists across reconciles,
 	// so we can detect Karpenter ownership without an extra API call.
 	for _, bn := range rs.staged {
-		if metav1.HasAnnotation(bn.ObjectMeta, bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair) {
+		if metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationOwnsKarpenterDoNotRepair) {
 			rs.setRequeueAfter(karpenterRequeueInterval)
 			break
 		}
@@ -290,7 +291,7 @@ func (r *BootcNodePoolReconciler) driveRollout(
 	// event through drainCh. requeueAfter is therefore reserved for timeout
 	// and polling fallbacks, rather than normal drain progress.
 	for _, bn := range rs.staged {
-		if !metav1.HasAnnotation(bn.ObjectMeta, bootcv1alpha1.AnnotationInRebootSlot) {
+		if !metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationInRebootSlot) {
 			continue
 		}
 
@@ -396,13 +397,13 @@ func (r *BootcNodePoolReconciler) assignRebootSlot(
 	modifiedNode := node.DeepCopy()
 
 	// Mark the node as occupying a reboot slot.
-	metav1.SetMetaDataAnnotation(&modifiedBN.ObjectMeta, bootcv1alpha1.AnnotationInRebootSlot, "")
+	metav1.SetMetaDataAnnotation(&modifiedBN.ObjectMeta, constants.AnnotationInRebootSlot, "")
 
 	// Record the prior cordon state so restoreNodeState can leave the node as
 	// it was found (i.e. not uncordon a node that was already cordoned). Only
 	// set this on first assignment — if the slot annotation is already present
 	// we must not overwrite the original recorded value.
-	if !metav1.HasAnnotation(bn.ObjectMeta, bootcv1alpha1.AnnotationInRebootSlot) {
+	if !metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationInRebootSlot) {
 		wasCordoned := "false"
 
 		if node.Spec.Unschedulable {
@@ -411,7 +412,7 @@ func (r *BootcNodePoolReconciler) assignRebootSlot(
 
 		metav1.SetMetaDataAnnotation(
 			&modifiedBN.ObjectMeta,
-			bootcv1alpha1.AnnotationWasCordoned,
+			constants.AnnotationWasCordoned,
 			wasCordoned,
 		)
 	}
@@ -430,7 +431,7 @@ func (r *BootcNodePoolReconciler) assignRebootSlot(
 		setNodeDoNotRepair = ensureOwnedAnnotation(
 			modifiedBN,
 			modifiedNode,
-			bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair,
+			constants.AnnotationOwnsKarpenterDoNotRepair,
 			karpenter.DoNotRepairAnnotationKey,
 			"true",
 		)
@@ -438,7 +439,7 @@ func (r *BootcNodePoolReconciler) assignRebootSlot(
 		setNodeDoNotDisrupt = ensureOwnedAnnotation(
 			modifiedBN,
 			modifiedNode,
-			bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt,
+			constants.AnnotationOwnsKarpenterDoNotDisrupt,
 			karpenter.DoNotDisruptAnnotationKey,
 			"true",
 		)
@@ -447,7 +448,7 @@ func (r *BootcNodePoolReconciler) assignRebootSlot(
 			setClaimDoNotRepair = ensureOwnedAnnotation(
 				modifiedBN,
 				modifiedClaim,
-				bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotRepair,
+				constants.AnnotationOwnsKarpenterNodeClaimDoNotRepair,
 				karpenter.DoNotRepairAnnotationKey,
 				"true",
 			)
@@ -455,7 +456,7 @@ func (r *BootcNodePoolReconciler) assignRebootSlot(
 			setClaimDoNotDisrupt = ensureOwnedAnnotation(
 				modifiedBN,
 				modifiedClaim,
-				bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt,
+				constants.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt,
 				karpenter.DoNotDisruptAnnotationKey,
 				"true",
 			)
@@ -465,7 +466,7 @@ func (r *BootcNodePoolReconciler) assignRebootSlot(
 	if !annotationsEqual(bn.Annotations, modifiedBN.Annotations) {
 		assigningRebootSlot := !metav1.HasAnnotation(
 			bn.ObjectMeta,
-			bootcv1alpha1.AnnotationInRebootSlot,
+			constants.AnnotationInRebootSlot,
 		)
 		if err := r.Patch(ctx, modifiedBN, client.MergeFrom(bn)); err != nil {
 			return fmt.Errorf("annotating BootcNode: %w", err)
@@ -568,10 +569,10 @@ func (r *BootcNodePoolReconciler) freeCompletedSlot(
 	bn *bootcv1alpha1.BootcNode,
 ) error {
 	log := logf.FromContext(ctx)
-	inSlot := metav1.HasAnnotation(bn.ObjectMeta, bootcv1alpha1.AnnotationInRebootSlot)
+	inSlot := metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationInRebootSlot)
 	ownsTaint := metav1.HasAnnotation(
 		bn.ObjectMeta,
-		bootcv1alpha1.AnnotationOwnsOsNotReadyTaint,
+		constants.AnnotationOwnsOsNotReadyTaint,
 	)
 
 	if !inSlot && !ownsTaint {
@@ -628,13 +629,13 @@ func (r *BootcNodePoolReconciler) freeRebootSlot(
 	// Remove all reboot slot annotations from the BootcNode, including the
 	// Karpenter and os-not-ready ownership trackers if present.
 	modified := bn.DeepCopy()
-	delete(modified.Annotations, bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair)
-	delete(modified.Annotations, bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt)
-	delete(modified.Annotations, bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotRepair)
-	delete(modified.Annotations, bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt)
-	delete(modified.Annotations, bootcv1alpha1.AnnotationOwnsOsNotReadyTaint)
-	delete(modified.Annotations, bootcv1alpha1.AnnotationWasCordoned)
-	delete(modified.Annotations, bootcv1alpha1.AnnotationInRebootSlot)
+	delete(modified.Annotations, constants.AnnotationOwnsKarpenterDoNotRepair)
+	delete(modified.Annotations, constants.AnnotationOwnsKarpenterDoNotDisrupt)
+	delete(modified.Annotations, constants.AnnotationOwnsKarpenterNodeClaimDoNotRepair)
+	delete(modified.Annotations, constants.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt)
+	delete(modified.Annotations, constants.AnnotationOwnsOsNotReadyTaint)
+	delete(modified.Annotations, constants.AnnotationWasCordoned)
+	delete(modified.Annotations, constants.AnnotationInRebootSlot)
 	if err := r.Patch(ctx, modified, client.MergeFrom(bn)); err != nil {
 		return fmt.Errorf("removing reboot slot annotations: %w", err)
 	}
@@ -790,7 +791,7 @@ func buildRolloutState(
 	rs := &rolloutState{}
 	for _, bn := range ownedBootcNodes {
 		// Count occupied reboot slots from the persistent annotation.
-		if metav1.HasAnnotation(bn.ObjectMeta, bootcv1alpha1.AnnotationInRebootSlot) {
+		if metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationInRebootSlot) {
 			rs.occupiedSlots++
 		}
 
@@ -843,7 +844,7 @@ type unhealthySlot struct {
 func findUnhealthySlots(rs *rolloutState, targetDigest string) []unhealthySlot {
 	var result []unhealthySlot
 	for _, bn := range rs.degraded {
-		if !metav1.HasAnnotation(bn.ObjectMeta, bootcv1alpha1.AnnotationInRebootSlot) {
+		if !metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationInRebootSlot) {
 			continue
 		}
 		// Note we count nil Booted as unhealthy here; this really
@@ -855,7 +856,7 @@ func findUnhealthySlots(rs *rolloutState, targetDigest string) []unhealthySlot {
 		}
 	}
 	for _, bn := range rs.upToDate {
-		if metav1.HasAnnotation(bn.ObjectMeta, bootcv1alpha1.AnnotationInRebootSlot) {
+		if metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationInRebootSlot) {
 			// Still has annotation after freeCompletedSlots → not Ready.
 			result = append(result, unhealthySlot{name: bn.Name, reason: "NotReady"})
 		}
@@ -865,7 +866,7 @@ func findUnhealthySlots(rs *rolloutState, targetDigest string) []unhealthySlot {
 	// failed to boot the target is strong evidence the image is bad, which
 	// is exactly what the halt is meant to catch.
 	for _, bn := range rs.rebootTimedOutNodes {
-		if metav1.HasAnnotation(bn.ObjectMeta, bootcv1alpha1.AnnotationInRebootSlot) {
+		if metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationInRebootSlot) {
 			result = append(result, unhealthySlot{name: bn.Name, reason: "RebootTimeout"})
 		}
 	}
@@ -912,7 +913,7 @@ func partitionSlottedNodes(
 	var slotted, unslotted []*bootcv1alpha1.BootcNode
 
 	for _, bn := range staged {
-		if metav1.HasAnnotation(bn.ObjectMeta, bootcv1alpha1.AnnotationInRebootSlot) {
+		if metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationInRebootSlot) {
 			slotted = append(slotted, bn)
 		} else {
 			unslotted = append(unslotted, bn)

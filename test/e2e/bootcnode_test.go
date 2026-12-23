@@ -24,6 +24,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	"github.com/bootc-dev/bootc-operator/test/e2e/e2eutil"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
@@ -71,7 +72,7 @@ func TestControllerMembership(t *testing.T) {
 	g.Eventually(func() (map[string]string, error) {
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &node)
 		return node.Labels, err
-	}).Should(HaveKey(bootcv1alpha1.LabelManaged))
+	}).Should(HaveKey(constants.LabelManaged))
 
 	g.Eventually(func() ([]corev1.Pod, error) {
 		var pods corev1.PodList
@@ -1544,7 +1545,7 @@ func TestMultiNodeRollout(t *testing.T) {
 		// to wait out - retrying would let a later poll mask it.
 		inRebootSlot := 0
 		for i := range bns {
-			if metav1.HasAnnotation(bns[i].ObjectMeta, bootcv1alpha1.AnnotationInRebootSlot) {
+			if metav1.HasAnnotation(bns[i].ObjectMeta, constants.AnnotationInRebootSlot) {
 				inRebootSlot++
 			}
 		}

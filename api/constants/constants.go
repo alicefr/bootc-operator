@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package v1alpha1
+// Package constants holds API names that do not depend on an API version:
+// labels, annotations, finalizers and taints shared by every version.
+package constants
 
 // FinalizerPoolCleanup is added to every BootcNodePool so the controller
 // can remove the bootc.dev/managed label from member nodes before the

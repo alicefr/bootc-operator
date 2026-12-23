@@ -13,6 +13,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -68,7 +69,7 @@ func TestBuildRolloutState(t *testing.T) {
 				metav1.ConditionFalse,
 				bootcv1alpha1.NodeReasonRebooting,
 			),
-			testutil.WithBootcNodeAnnotation(bootcv1alpha1.AnnotationInRebootSlot, ""),
+			testutil.WithBootcNodeAnnotation(constants.AnnotationInRebootSlot, ""),
 		),
 		"rebooting-2": testutil.NewBootcNode(
 			"rebooting-2",
@@ -79,7 +80,7 @@ func TestBuildRolloutState(t *testing.T) {
 				metav1.ConditionFalse,
 				bootcv1alpha1.NodeReasonRebooting,
 			),
-			testutil.WithBootcNodeAnnotation(bootcv1alpha1.AnnotationInRebootSlot, ""),
+			testutil.WithBootcNodeAnnotation(constants.AnnotationInRebootSlot, ""),
 		),
 	}
 
@@ -393,7 +394,7 @@ func TestApplyRebootTimeouts(t *testing.T) {
 				bootcv1alpha1.NodeReasonRebooting,
 				transitioned,
 			),
-			testutil.WithBootcNodeAnnotation(bootcv1alpha1.AnnotationInRebootSlot, ""),
+			testutil.WithBootcNodeAnnotation(constants.AnnotationInRebootSlot, ""),
 		)
 	}
 
@@ -443,7 +444,7 @@ func TestFindUnhealthySlots(t *testing.T) {
 		return testutil.NewBootcNode(
 			name, desiredImage,
 			testutil.WithBootcNodeBootedDigest(bootedDigest),
-			testutil.WithBootcNodeAnnotation(bootcv1alpha1.AnnotationInRebootSlot, ""),
+			testutil.WithBootcNodeAnnotation(constants.AnnotationInRebootSlot, ""),
 		)
 	}
 

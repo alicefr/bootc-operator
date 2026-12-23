@@ -20,6 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	"github.com/bootc-dev/bootc-operator/internal/karpenter"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
@@ -183,7 +184,7 @@ func TestKarpenterAnnotations(t *testing.T) {
 				err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 				return &bn, err
 			}).Should(And(
-				HaveField("Annotations", HaveKey(bootcv1alpha1.AnnotationInRebootSlot)),
+				HaveField("Annotations", HaveKey(constants.AnnotationInRebootSlot)),
 				HaveField("Spec.DesiredImageState", Equal(bootcv1alpha1.DesiredImageStateBooted)),
 			), "BootcNode should have reboot slot and desiredImageState Booted")
 
@@ -229,9 +230,9 @@ func TestKarpenterAnnotations(t *testing.T) {
 				err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 				return bn.Annotations, err
 			}).Should(And(
-				Not(HaveKey(bootcv1alpha1.AnnotationInRebootSlot)),
-				Not(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair)),
-				Not(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt)),
+				Not(HaveKey(constants.AnnotationInRebootSlot)),
+				Not(HaveKey(constants.AnnotationOwnsKarpenterDoNotRepair)),
+				Not(HaveKey(constants.AnnotationOwnsKarpenterDoNotDisrupt)),
 			), "BootcNode should have no slot or ownership annotations after slot free")
 
 			// Assert final Node annotation state.
@@ -272,13 +273,13 @@ func TestKarpenterAnnotations(t *testing.T) {
 // that asserts the presence or absence of the two Karpenter ownership
 // annotations independently.
 func matchOwnership(wantRepair, wantDisrupt bool) OmegaMatcher {
-	repair := Not(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair))
+	repair := Not(HaveKey(constants.AnnotationOwnsKarpenterDoNotRepair))
 	if wantRepair {
-		repair = HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair)
+		repair = HaveKey(constants.AnnotationOwnsKarpenterDoNotRepair)
 	}
-	disrupt := Not(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt))
+	disrupt := Not(HaveKey(constants.AnnotationOwnsKarpenterDoNotDisrupt))
 	if wantDisrupt {
-		disrupt = HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt)
+		disrupt = HaveKey(constants.AnnotationOwnsKarpenterDoNotDisrupt)
 	}
 	return And(repair, disrupt)
 }

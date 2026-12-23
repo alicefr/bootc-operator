@@ -20,6 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -587,7 +588,7 @@ func TestRecordNodeEventBeforeMarkerPatch(t *testing.T) {
 		action:    eventActionNodeUpdate,
 		note:      "Staging image " + testImageDigestRefB,
 	}}))
-	g.Expect(node.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationLastObservedState))
+	g.Expect(node.Annotations).NotTo(HaveKey(constants.AnnotationLastObservedState))
 }
 
 func TestRecordDrainFailedEvent(t *testing.T) {

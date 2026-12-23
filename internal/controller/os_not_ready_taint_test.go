@@ -18,6 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -25,7 +26,7 @@ import (
 // osNotReadyTaint returns the well-known bootc.dev/os-not-ready:NoSchedule taint.
 func osNotReadyTaint() corev1.Taint {
 	return corev1.Taint{
-		Key:    bootcv1alpha1.TaintKeyOsNotReady,
+		Key:    constants.TaintKeyOsNotReady,
 		Effect: corev1.TaintEffectNoSchedule,
 	}
 }
@@ -55,7 +56,7 @@ func TestNodeHasOsNotReadyTaint(t *testing.T) {
 		{
 			name: "correct key wrong effect: not detected",
 			taints: []corev1.Taint{
-				{Key: bootcv1alpha1.TaintKeyOsNotReady, Effect: corev1.TaintEffectNoExecute},
+				{Key: constants.TaintKeyOsNotReady, Effect: corev1.TaintEffectNoExecute},
 			},
 			want: false,
 		},
@@ -143,9 +144,9 @@ func TestCreateBootcNodeRecordsOsNotReadyTaintOwnership(t *testing.T) {
 			g.Expect(bn).NotTo(BeNil())
 
 			if tc.wantOwned {
-				g.Expect(bn.Annotations).To(HaveKey(bootcv1alpha1.AnnotationOwnsOsNotReadyTaint))
+				g.Expect(bn.Annotations).To(HaveKey(constants.AnnotationOwnsOsNotReadyTaint))
 			} else {
-				g.Expect(bn.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsOsNotReadyTaint))
+				g.Expect(bn.Annotations).NotTo(HaveKey(constants.AnnotationOwnsOsNotReadyTaint))
 			}
 		})
 	}
@@ -200,7 +201,7 @@ func TestRestoreNodeStateRemovesOsNotReadyTaint(t *testing.T) {
 
 			bnAnnotations := map[string]string{}
 			if tc.ownsTaint {
-				bnAnnotations[bootcv1alpha1.AnnotationOwnsOsNotReadyTaint] = "true"
+				bnAnnotations[constants.AnnotationOwnsOsNotReadyTaint] = "true"
 			}
 			bn := testutil.NewBootcNode("test-node", testImageDigestRefA)
 			bn.Annotations = bnAnnotations
@@ -236,8 +237,8 @@ func TestRestoreNodeStateRemovesOsNotReadyTaintWithUncordon(t *testing.T) {
 
 	bn := testutil.NewBootcNode("test-node", testImageDigestRefA)
 	bn.Annotations = map[string]string{
-		bootcv1alpha1.AnnotationOwnsOsNotReadyTaint: "true",
-		bootcv1alpha1.AnnotationWasCordoned:         "false",
+		constants.AnnotationOwnsOsNotReadyTaint: "true",
+		constants.AnnotationWasCordoned:         "false",
 	}
 
 	k8sNode := testutil.NewK8sNode("test-node", nil,
@@ -263,7 +264,7 @@ func TestRemoveBootcNodePreservesUnverifiedOsNotReadyTaint(t *testing.T) {
 
 	bn := testutil.NewBootcNode("test-node", testImageDigestRefA)
 	bn.Annotations = map[string]string{
-		bootcv1alpha1.AnnotationOwnsOsNotReadyTaint: "true",
+		constants.AnnotationOwnsOsNotReadyTaint: "true",
 	}
 	k8sNode := testutil.NewK8sNode("test-node", nil,
 		testutil.WithTaints([]corev1.Taint{osNotReadyTaint()}),
@@ -290,9 +291,9 @@ func TestFreeRebootSlotClearsOsNotReadyOwnershipAnnotation(t *testing.T) {
 
 	bn := testutil.NewBootcNode("test-node", testImageDigestRefA)
 	bn.Annotations = map[string]string{
-		bootcv1alpha1.AnnotationInRebootSlot:        "",
-		bootcv1alpha1.AnnotationWasCordoned:         "false",
-		bootcv1alpha1.AnnotationOwnsOsNotReadyTaint: "true",
+		constants.AnnotationInRebootSlot:        "",
+		constants.AnnotationWasCordoned:         "false",
+		constants.AnnotationOwnsOsNotReadyTaint: "true",
 	}
 
 	k8sNode := testutil.NewK8sNode("test-node", nil,
@@ -311,9 +312,9 @@ func TestFreeRebootSlotClearsOsNotReadyOwnershipAnnotation(t *testing.T) {
 	// All slot and ownership annotations must be gone from the BootcNode.
 	var finalBN bootcv1alpha1.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).To(Succeed())
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationInRebootSlot))
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationWasCordoned))
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsOsNotReadyTaint))
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot))
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationWasCordoned))
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationOwnsOsNotReadyTaint))
 }
 
 // TestFreeCompletedSlotsRemovesTaintForAlreadyUpToDateNode verifies the
@@ -335,7 +336,7 @@ func TestFreeCompletedSlotsRemovesTaintForAlreadyUpToDateNode(t *testing.T) {
 			metav1.ConditionTrue,
 			bootcv1alpha1.NodeReasonIdle,
 		),
-		testutil.WithBootcNodeAnnotation(bootcv1alpha1.AnnotationOwnsOsNotReadyTaint, "true"),
+		testutil.WithBootcNodeAnnotation(constants.AnnotationOwnsOsNotReadyTaint, "true"),
 	)
 
 	k8sNode := testutil.NewK8sNode("test-node", nil,
@@ -358,7 +359,7 @@ func TestFreeCompletedSlotsRemovesTaintForAlreadyUpToDateNode(t *testing.T) {
 	// Ownership annotation must be cleared from the BootcNode.
 	var finalBN bootcv1alpha1.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).To(Succeed())
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsOsNotReadyTaint))
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationOwnsOsNotReadyTaint))
 
 	// The node was never in a reboot slot; slot count must be unchanged.
 	g.Expect(rs.occupiedSlots).To(Equal(0))
@@ -380,7 +381,7 @@ func TestFreeCompletedSlotsHoldsTaintWhenNotReady(t *testing.T) {
 			metav1.ConditionTrue,
 			bootcv1alpha1.NodeReasonIdle,
 		),
-		testutil.WithBootcNodeAnnotation(bootcv1alpha1.AnnotationOwnsOsNotReadyTaint, "true"),
+		testutil.WithBootcNodeAnnotation(constants.AnnotationOwnsOsNotReadyTaint, "true"),
 	)
 
 	// Node is not Ready.
@@ -454,7 +455,7 @@ func TestDriveRolloutRemovesTaintForAlreadyUpToDateNode(t *testing.T) {
 			metav1.ConditionTrue,
 			bootcv1alpha1.NodeReasonIdle,
 		),
-		testutil.WithBootcNodeAnnotation(bootcv1alpha1.AnnotationOwnsOsNotReadyTaint, "true"),
+		testutil.WithBootcNodeAnnotation(constants.AnnotationOwnsOsNotReadyTaint, "true"),
 	)
 
 	k8sNode := testutil.NewK8sNode("up-to-date-node", nil,
@@ -482,5 +483,5 @@ func TestDriveRolloutRemovesTaintForAlreadyUpToDateNode(t *testing.T) {
 	// Ownership annotation must be cleared from the BootcNode.
 	var finalBN bootcv1alpha1.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "up-to-date-node"}, &finalBN)).To(Succeed())
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsOsNotReadyTaint))
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationOwnsOsNotReadyTaint))
 }

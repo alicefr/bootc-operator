@@ -13,6 +13,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -128,7 +129,7 @@ func TestMembershipCreatesBootcNodes(t *testing.T) {
 			var n corev1.Node
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &n)
 			return n.Labels, err
-		}).Should(HaveKey(bootcv1alpha1.LabelManaged))
+		}).Should(HaveKey(constants.LabelManaged))
 	}
 
 	// Remove the worker label from mem-worker-1 and verify cleanup.
@@ -152,7 +153,7 @@ func TestMembershipCreatesBootcNodes(t *testing.T) {
 		var n corev1.Node
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "mem-worker-1"}, &n)
 		return n.Labels, err
-	}).ShouldNot(HaveKey(bootcv1alpha1.LabelManaged))
+	}).ShouldNot(HaveKey(constants.LabelManaged))
 
 	// Delete mem-worker-2 and verify its BootcNode is also deleted.
 	g.Expect(k8sClient.Delete(ctx, node2)).To(Succeed())
@@ -199,13 +200,13 @@ func TestMembershipSyncsDesiredImage(t *testing.T) {
 	// can start on nodes that use the Karpenter startup taint integration.
 	var unlabeled corev1.Node
 	g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(node), &unlabeled)).To(Succeed())
-	delete(unlabeled.Labels, bootcv1alpha1.LabelManaged)
+	delete(unlabeled.Labels, constants.LabelManaged)
 	g.Expect(k8sClient.Update(ctx, &unlabeled)).To(Succeed())
 	g.Eventually(func() (map[string]string, error) {
 		var current corev1.Node
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(node), &current)
 		return current.Labels, err
-	}).Should(HaveKey(bootcv1alpha1.LabelManaged))
+	}).Should(HaveKey(constants.LabelManaged))
 
 	// Update pool image to B.
 	var freshPool bootcv1alpha1.BootcNodePool
@@ -323,7 +324,7 @@ func TestPoolDeletionRemovesManagedLabel(t *testing.T) {
 			var n corev1.Node
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &n)
 			return n.Labels, err
-		}).Should(HaveKey(bootcv1alpha1.LabelManaged), "node %s should have managed label", node.Name)
+		}).Should(HaveKey(constants.LabelManaged), "node %s should have managed label", node.Name)
 	}
 
 	// Delete only the worker pool.
@@ -335,7 +336,7 @@ func TestPoolDeletionRemovesManagedLabel(t *testing.T) {
 			var n corev1.Node
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &n)
 			return n.Labels, err
-		}).ShouldNot(HaveKey(bootcv1alpha1.LabelManaged), "worker node %s should not have managed label after pool deletion", node.Name)
+		}).ShouldNot(HaveKey(constants.LabelManaged), "worker node %s should not have managed label after pool deletion", node.Name)
 	}
 
 	// Worker BootcNodes should be deleted.
@@ -358,7 +359,7 @@ func TestPoolDeletionRemovesManagedLabel(t *testing.T) {
 	for _, node := range controlPlaneNodes {
 		var n corev1.Node
 		g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &n)).To(Succeed())
-		g.Expect(n.Labels).To(HaveKey(bootcv1alpha1.LabelManaged),
+		g.Expect(n.Labels).To(HaveKey(constants.LabelManaged),
 			"control-plane node %s should still have managed label", node.Name)
 	}
 

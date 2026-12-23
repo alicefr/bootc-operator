@@ -37,6 +37,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 	"sigs.k8s.io/controller-runtime/pkg/source"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	"github.com/bootc-dev/bootc-operator/internal/karpenter"
 	"github.com/bootc-dev/bootc-operator/internal/pullsecret"
@@ -398,8 +399,8 @@ func (r *BootcNodePoolReconciler) Reconcile(
 	}
 
 	// Ensure the cleanup finalizer is present so we can react to deletion.
-	if !controllerutil.ContainsFinalizer(&pool, bootcv1alpha1.FinalizerPoolCleanup) {
-		controllerutil.AddFinalizer(&pool, bootcv1alpha1.FinalizerPoolCleanup)
+	if !controllerutil.ContainsFinalizer(&pool, constants.FinalizerPoolCleanup) {
+		controllerutil.AddFinalizer(&pool, constants.FinalizerPoolCleanup)
 		if err := r.Update(ctx, &pool); err != nil {
 			return ctrl.Result{}, fmt.Errorf("adding finalizer: %w", err)
 		}
@@ -512,7 +513,7 @@ func (r *BootcNodePoolReconciler) handlePoolDeletion(
 ) (ctrl.Result, error) {
 	log := logf.FromContext(ctx).WithValues("pool", pool.Name)
 
-	if !controllerutil.ContainsFinalizer(pool, bootcv1alpha1.FinalizerPoolCleanup) {
+	if !controllerutil.ContainsFinalizer(pool, constants.FinalizerPoolCleanup) {
 		// Finalizer already removed; nothing left to do.
 		return ctrl.Result{}, nil
 	}
@@ -540,7 +541,7 @@ func (r *BootcNodePoolReconciler) handlePoolDeletion(
 	}
 
 	// All nodes cleaned up — remove the finalizer to unblock deletion.
-	controllerutil.RemoveFinalizer(pool, bootcv1alpha1.FinalizerPoolCleanup)
+	controllerutil.RemoveFinalizer(pool, constants.FinalizerPoolCleanup)
 	if err := r.Update(ctx, pool); err != nil {
 		if apierrors.IsNotFound(err) {
 			// Pool was already fully deleted (e.g. race with another reconcile).
@@ -938,7 +939,7 @@ func (r *BootcNodePoolReconciler) createBootcNode(
 	if nodeHasOsNotReadyTaint(node) {
 		metav1.SetMetaDataAnnotation(
 			&bn.ObjectMeta,
-			bootcv1alpha1.AnnotationOwnsOsNotReadyTaint,
+			constants.AnnotationOwnsOsNotReadyTaint,
 			"true",
 		)
 	}
@@ -965,7 +966,7 @@ func (r *BootcNodePoolReconciler) createBootcNode(
 // bootc.dev/os-not-ready:NoSchedule startup taint.
 func nodeHasOsNotReadyTaint(node *corev1.Node) bool {
 	for _, t := range node.Spec.Taints {
-		if t.Key == bootcv1alpha1.TaintKeyOsNotReady && t.Effect == corev1.TaintEffectNoSchedule {
+		if t.Key == constants.TaintKeyOsNotReady && t.Effect == corev1.TaintEffectNoSchedule {
 			return true
 		}
 	}
@@ -978,7 +979,7 @@ func (r *BootcNodePoolReconciler) ensureManagedLabel(
 	node *corev1.Node,
 	managed bool,
 ) error {
-	_, hasLabel := node.Labels[bootcv1alpha1.LabelManaged]
+	_, hasLabel := node.Labels[constants.LabelManaged]
 	if managed && hasLabel {
 		return nil
 	}
@@ -991,9 +992,9 @@ func (r *BootcNodePoolReconciler) ensureManagedLabel(
 		if modified.Labels == nil {
 			modified.Labels = map[string]string{}
 		}
-		modified.Labels[bootcv1alpha1.LabelManaged] = ""
+		modified.Labels[constants.LabelManaged] = ""
 	} else {
-		delete(modified.Labels, bootcv1alpha1.LabelManaged)
+		delete(modified.Labels, constants.LabelManaged)
 	}
 	if err := r.Patch(
 		ctx,
@@ -1043,7 +1044,7 @@ func (r *BootcNodePoolReconciler) removeBootcNode(
 		// Strip the taint ownership so restoreNodeState does not remove the
 		// os-not-ready taint; the node has not been verified against the pool image.
 		bnWithoutTaintOwnership := bn.DeepCopy()
-		delete(bnWithoutTaintOwnership.Annotations, bootcv1alpha1.AnnotationOwnsOsNotReadyTaint)
+		delete(bnWithoutTaintOwnership.Annotations, constants.AnnotationOwnsOsNotReadyTaint)
 		if err := r.restoreNodeState(ctx, bnWithoutTaintOwnership, &node, nil); err != nil {
 			return fmt.Errorf("restoring node state: %w", err)
 		}
@@ -1083,7 +1084,7 @@ func (r *BootcNodePoolReconciler) restoreNodeState(
 	if removeOwnedAnnotation(
 		bn,
 		modified,
-		bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair,
+		constants.AnnotationOwnsKarpenterDoNotRepair,
 		karpenter.DoNotRepairAnnotationKey,
 	) {
 		removedDoNotRepair = true
@@ -1093,21 +1094,21 @@ func (r *BootcNodePoolReconciler) restoreNodeState(
 	if removeOwnedAnnotation(
 		bn,
 		modified,
-		bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt,
+		constants.AnnotationOwnsKarpenterDoNotDisrupt,
 		karpenter.DoNotDisruptAnnotationKey,
 	) {
 		removedDoNotDisrupt = true
 		changed = true
 	}
 
-	if wasCordoned, ok := bn.Annotations[bootcv1alpha1.AnnotationWasCordoned]; ok &&
+	if wasCordoned, ok := bn.Annotations[constants.AnnotationWasCordoned]; ok &&
 		wasCordoned == "false" {
 		modified.Spec.Unschedulable = false
 		uncordoned = true
 		changed = true
 	}
 
-	if metav1.HasAnnotation(bn.ObjectMeta, bootcv1alpha1.AnnotationOwnsOsNotReadyTaint) {
+	if metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationOwnsOsNotReadyTaint) {
 		if removedTaint := removeOsNotReadyTaint(modified); removedTaint {
 			removedOsNotReadyTaint = true
 			changed = true
@@ -1161,12 +1162,12 @@ func (r *BootcNodePoolReconciler) restoreNodeClaimState(
 	// to avoid a spurious API call for non-Karpenter nodes.
 	ownsNodeClaimRepair := metav1.HasAnnotation(
 		bn.ObjectMeta,
-		bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotRepair,
+		constants.AnnotationOwnsKarpenterNodeClaimDoNotRepair,
 	)
 
 	ownsNodeClaimDisrupt := metav1.HasAnnotation(
 		bn.ObjectMeta,
-		bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt,
+		constants.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt,
 	)
 
 	// If we don't own either of these annotations, then there is nothing to do.
@@ -1201,7 +1202,7 @@ func (r *BootcNodePoolReconciler) restoreNodeClaimState(
 	if removeOwnedAnnotation(
 		bn,
 		claimModified,
-		bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotRepair,
+		constants.AnnotationOwnsKarpenterNodeClaimDoNotRepair,
 		karpenter.DoNotRepairAnnotationKey,
 	) {
 		removedDoNotRepair = true
@@ -1211,7 +1212,7 @@ func (r *BootcNodePoolReconciler) restoreNodeClaimState(
 	if removeOwnedAnnotation(
 		bn,
 		claimModified,
-		bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt,
+		constants.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt,
 		karpenter.DoNotDisruptAnnotationKey,
 	) {
 		removedDoNotDisrupt = true
@@ -1252,7 +1253,7 @@ func (r *BootcNodePoolReconciler) restoreNodeClaimState(
 func removeOsNotReadyTaint(node *corev1.Node) bool {
 	originalLen := len(node.Spec.Taints)
 	node.Spec.Taints = slices.DeleteFunc(node.Spec.Taints, func(t corev1.Taint) bool {
-		return t.Key == bootcv1alpha1.TaintKeyOsNotReady && t.Effect == corev1.TaintEffectNoSchedule
+		return t.Key == constants.TaintKeyOsNotReady && t.Effect == corev1.TaintEffectNoSchedule
 	})
 	return len(node.Spec.Taints) != originalLen
 }
@@ -1292,9 +1293,9 @@ func (r *BootcNodePoolReconciler) removeOsNotReadyTaintAndAnnotation(
 	}
 
 	modifiedBN := bn.DeepCopy()
-	_, annotationOwned := modifiedBN.Annotations[bootcv1alpha1.AnnotationOwnsOsNotReadyTaint]
+	_, annotationOwned := modifiedBN.Annotations[constants.AnnotationOwnsOsNotReadyTaint]
 	if annotationOwned {
-		delete(modifiedBN.Annotations, bootcv1alpha1.AnnotationOwnsOsNotReadyTaint)
+		delete(modifiedBN.Annotations, constants.AnnotationOwnsOsNotReadyTaint)
 		// The Node and BootcNode are updated independently. If the second patch
 		// fails, the ownership marker remains and the next reconciliation retries
 		// the idempotent cleanup.

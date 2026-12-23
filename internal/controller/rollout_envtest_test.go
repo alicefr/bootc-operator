@@ -16,6 +16,7 @@ import (
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -88,8 +89,8 @@ func TestSimpleRollout(t *testing.T) {
 			return &bn, err
 		}).Should(And(
 			HaveField("Annotations", And(
-				HaveKey(bootcv1alpha1.AnnotationInRebootSlot),
-				HaveKey(bootcv1alpha1.AnnotationWasCordoned),
+				HaveKey(constants.AnnotationInRebootSlot),
+				HaveKey(constants.AnnotationWasCordoned),
 			)),
 			HaveField("Spec.DesiredImageState", Equal(bootcv1alpha1.DesiredImageStateBooted)),
 		), "node %s reboot slot", name)
@@ -125,8 +126,8 @@ func TestSimpleRollout(t *testing.T) {
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return bn.Annotations, err
 		}).Should(And(
-			Not(HaveKey(bootcv1alpha1.AnnotationInRebootSlot)),
-			Not(HaveKey(bootcv1alpha1.AnnotationWasCordoned)),
+			Not(HaveKey(constants.AnnotationInRebootSlot)),
+			Not(HaveKey(constants.AnnotationWasCordoned)),
 		), "node %s reboot slot should be freed", name)
 
 		g.Eventually(func() (bool, error) {
@@ -199,7 +200,7 @@ func TestDegradedNodeSetsPoolCondition(t *testing.T) {
 		var bn bootcv1alpha1.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "degraded-w2"}, &bn)
 		return bn.Annotations, err
-	}).Should(HaveKey(bootcv1alpha1.AnnotationInRebootSlot), "non-degraded node should get a reboot slot")
+	}).Should(HaveKey(constants.AnnotationInRebootSlot), "non-degraded node should get a reboot slot")
 }
 
 // TestRebootTimeoutMarksNodeDegraded verifies that a node stuck in the
@@ -312,7 +313,7 @@ func TestRebootTimeoutHaltsRollout(t *testing.T) {
 			var bn bootcv1alpha1.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return bn.Annotations, err
-		}).Should(HaveKey(bootcv1alpha1.AnnotationInRebootSlot), "node %s should get a slot", name)
+		}).Should(HaveKey(constants.AnnotationInRebootSlot), "node %s should get a slot", name)
 	}
 
 	// Both nodes reboot but never come back: still on the old digest,
@@ -389,7 +390,7 @@ func TestUnhealthyNodesHaltRollout(t *testing.T) {
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return &bn, err
 		}).Should(And(
-			HaveField("Annotations", HaveKey(bootcv1alpha1.AnnotationInRebootSlot)),
+			HaveField("Annotations", HaveKey(constants.AnnotationInRebootSlot)),
 			HaveField("Spec.DesiredImageState", Equal(bootcv1alpha1.DesiredImageStateBooted)),
 		), "node %s reboot slot", name)
 	}
@@ -397,7 +398,7 @@ func TestUnhealthyNodesHaltRollout(t *testing.T) {
 	// w4 should not have a slot (all 3 slots are occupied).
 	var bn4 bootcv1alpha1.BootcNode
 	g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: "halt-w4"}, &bn4)).To(Succeed())
-	g.Expect(bn4.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationInRebootSlot),
+	g.Expect(bn4.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot),
 		"w4 should not have a slot yet")
 
 	// Simulate w1 as degraded (booted the target digest and Ready but daemon says it's bad).
@@ -431,13 +432,13 @@ func TestUnhealthyNodesHaltRollout(t *testing.T) {
 		var bn3 bootcv1alpha1.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "halt-w3"}, &bn3)
 		return bn3.Annotations, err
-	}).ShouldNot(HaveKey(bootcv1alpha1.AnnotationInRebootSlot), "w3 slot should be freed")
+	}).ShouldNot(HaveKey(constants.AnnotationInRebootSlot), "w3 slot should be freed")
 
 	g.Consistently(func() (map[string]string, error) {
 		var bn bootcv1alpha1.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "halt-w4"}, &bn)
 		return bn.Annotations, err
-	}, "2s", pollInterval).ShouldNot(HaveKey(bootcv1alpha1.AnnotationInRebootSlot), "w4 should not get a slot while rollout is halted")
+	}, "2s", pollInterval).ShouldNot(HaveKey(constants.AnnotationInRebootSlot), "w4 should not get a slot while rollout is halted")
 
 	// Fix w1: clear degraded, report as booted on target and Idle.
 	simulateDaemonStatus(g, ctx, "halt-w1", testDigestB, bootcv1alpha1.NodeReasonIdle)
@@ -451,7 +452,7 @@ func TestUnhealthyNodesHaltRollout(t *testing.T) {
 		var bn bootcv1alpha1.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "halt-w4"}, &bn)
 		return bn.Annotations, err
-	}).Should(HaveKey(bootcv1alpha1.AnnotationInRebootSlot), "w4 should get a slot after rollout resumes")
+	}).Should(HaveKey(constants.AnnotationInRebootSlot), "w4 should get a slot after rollout resumes")
 
 	// Pool should no longer be Degraded/RolloutHalted.
 	g.Eventually(func() ([]metav1.Condition, error) {
@@ -653,7 +654,7 @@ func TestNodeLeavesPoolCancelsDrain(t *testing.T) {
 		var bn bootcv1alpha1.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Annotations, err
-	}).Should(HaveKey(bootcv1alpha1.AnnotationInRebootSlot))
+	}).Should(HaveKey(constants.AnnotationInRebootSlot))
 
 	g.Eventually(func() (bool, error) {
 		var n corev1.Node
@@ -690,7 +691,7 @@ func TestNodeLeavesPoolCancelsDrain(t *testing.T) {
 		var n corev1.Node
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &n)
 		return n.Labels, err
-	}).ShouldNot(HaveKey(bootcv1alpha1.LabelManaged))
+	}).ShouldNot(HaveKey(constants.LabelManaged))
 
 	// Verify the drain entry was removed from the reconciler's map.
 	testReconciler.drainsMu.Lock()

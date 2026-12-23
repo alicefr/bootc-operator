@@ -16,6 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 )
 
@@ -259,7 +260,7 @@ func (r *BootcNodePoolReconciler) recordNodeEvents(
 ) {
 	log := logf.FromContext(ctx)
 	for _, node := range nodes {
-		previous := node.Annotations[bootcv1alpha1.AnnotationLastObservedState]
+		previous := node.Annotations[constants.AnnotationLastObservedState]
 		observation, reason, note := nodeEvent(node, previous)
 		if observation == "" || previous == observation {
 			continue
@@ -280,7 +281,7 @@ func (r *BootcNodePoolReconciler) recordNodeEvents(
 		if modified.Annotations == nil {
 			modified.Annotations = map[string]string{}
 		}
-		modified.Annotations[bootcv1alpha1.AnnotationLastObservedState] = observation
+		modified.Annotations[constants.AnnotationLastObservedState] = observation
 		if err := r.Patch(ctx, modified, client.MergeFrom(node)); err != nil {
 			// Emit first so a transient marker write failure cannot permanently
 			// hide the transition. A retry may aggregate the same event into an

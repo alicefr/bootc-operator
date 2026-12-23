@@ -23,6 +23,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	"github.com/bootc-dev/bootc-operator/internal/karpenter"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
@@ -192,13 +193,13 @@ func TestRestoreNodeState(t *testing.T) {
 
 			bnAnnotations := map[string]string{}
 			if tc.wasCordoned != "" {
-				bnAnnotations[bootcv1alpha1.AnnotationWasCordoned] = tc.wasCordoned
+				bnAnnotations[constants.AnnotationWasCordoned] = tc.wasCordoned
 			}
 			if tc.ownsRepair {
-				bnAnnotations[bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair] = "true"
+				bnAnnotations[constants.AnnotationOwnsKarpenterDoNotRepair] = "true"
 			}
 			if tc.ownsDisrupt {
-				bnAnnotations[bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt] = "true"
+				bnAnnotations[constants.AnnotationOwnsKarpenterDoNotDisrupt] = "true"
 			}
 			bn := testutil.NewBootcNode("test-node", testImageDigestRefA)
 			bn.Annotations = bnAnnotations
@@ -343,7 +344,7 @@ func TestAssignRebootSlotNodePatchCount(t *testing.T) {
 			var finalBN bootcv1alpha1.BootcNode
 			g.Expect(counting.Client.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).
 				To(Succeed())
-			g.Expect(finalBN.Annotations).To(HaveKey(bootcv1alpha1.AnnotationInRebootSlot))
+			g.Expect(finalBN.Annotations).To(HaveKey(constants.AnnotationInRebootSlot))
 		})
 	}
 }
@@ -359,11 +360,11 @@ func TestKarpenterNodeClaimAnnotationLifecycle(t *testing.T) {
 	annotations := []annotationPair{
 		{
 			karpenter.DoNotDisruptAnnotationKey,
-			bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt,
+			constants.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt,
 		},
 		{
 			karpenter.DoNotRepairAnnotationKey,
-			bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotRepair,
+			constants.AnnotationOwnsKarpenterNodeClaimDoNotRepair,
 		},
 	}
 
@@ -491,10 +492,10 @@ func TestFreeRebootSlotNodeClaimGone(t *testing.T) {
 	// Build a BootcNode with both NodeClaim ownership annotations set.
 	bn := testutil.NewBootcNode("test-node", testImageDigestRefA)
 	bn.Annotations = map[string]string{
-		bootcv1alpha1.AnnotationInRebootSlot:                       "",
-		bootcv1alpha1.AnnotationWasCordoned:                        "false",
-		bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotRepair:  "true",
-		bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt: "true",
+		constants.AnnotationInRebootSlot:                       "",
+		constants.AnnotationWasCordoned:                        "false",
+		constants.AnnotationOwnsKarpenterNodeClaimDoNotRepair:  "true",
+		constants.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt: "true",
 	}
 
 	// Node has an owner reference pointing to a NodeClaim that no longer exists.
@@ -519,11 +520,11 @@ func TestFreeRebootSlotNodeClaimGone(t *testing.T) {
 	// All slot annotations should be cleared.
 	var finalBN bootcv1alpha1.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).To(Succeed())
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationInRebootSlot))
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot))
 	g.Expect(finalBN.Annotations).
-		NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotRepair))
+		NotTo(HaveKey(constants.AnnotationOwnsKarpenterNodeClaimDoNotRepair))
 	g.Expect(finalBN.Annotations).
-		NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt))
+		NotTo(HaveKey(constants.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt))
 }
 
 // TestFreeCompletedSlotsReleasesDuringKarpenterTermination verifies that a
@@ -575,7 +576,7 @@ func TestFreeCompletedSlotsReleasesDuringKarpenterTermination(t *testing.T) {
 	g.Expect(r.freeCompletedSlots(ctx, rs)).To(Succeed())
 
 	g.Expect(rs.occupiedSlots).To(Equal(0))
-	g.Expect(slottedBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationInRebootSlot))
+	g.Expect(slottedBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot))
 
 	var finalNode corev1.Node
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalNode)).To(Succeed())
@@ -629,7 +630,7 @@ func TestDriveRolloutDefersWhenKarpenterRebootActive(t *testing.T) {
 	// The node must not have been assigned a reboot slot.
 	var finalBN bootcv1alpha1.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "staged-node"}, &finalBN)).To(Succeed())
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationInRebootSlot),
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot),
 		"slot must not be assigned while Karpenter reboot is active")
 }
 
@@ -718,16 +719,16 @@ func TestFreeRebootSlotNodePatchCount(t *testing.T) {
 
 			// Build the BootcNode with the appropriate slot annotations.
 			bnAnnotations := map[string]string{
-				bootcv1alpha1.AnnotationInRebootSlot: "",
+				constants.AnnotationInRebootSlot: "",
 			}
 			if tc.wasCordoned != "" {
-				bnAnnotations[bootcv1alpha1.AnnotationWasCordoned] = tc.wasCordoned
+				bnAnnotations[constants.AnnotationWasCordoned] = tc.wasCordoned
 			}
 			if tc.ownsRepair {
-				bnAnnotations[bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair] = "true"
+				bnAnnotations[constants.AnnotationOwnsKarpenterDoNotRepair] = "true"
 			}
 			if tc.ownsDisrupt {
-				bnAnnotations[bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt] = "true"
+				bnAnnotations[constants.AnnotationOwnsKarpenterDoNotDisrupt] = "true"
 			}
 			bn := testutil.NewBootcNode("test-node", testImageDigestRefA)
 			bn.Annotations = bnAnnotations
@@ -760,12 +761,12 @@ func TestFreeRebootSlotNodePatchCount(t *testing.T) {
 			var finalBN bootcv1alpha1.BootcNode
 			g.Expect(counting.Client.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).
 				To(Succeed())
-			g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationInRebootSlot))
-			g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationWasCordoned))
+			g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot))
+			g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationWasCordoned))
 			g.Expect(finalBN.Annotations).
-				NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair))
+				NotTo(HaveKey(constants.AnnotationOwnsKarpenterDoNotRepair))
 			g.Expect(finalBN.Annotations).
-				NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt))
+				NotTo(HaveKey(constants.AnnotationOwnsKarpenterDoNotDisrupt))
 		})
 	}
 }
@@ -986,14 +987,14 @@ func TestAssignRebootSlotAnnotationValueCheck(t *testing.T) {
 			g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).To(Succeed())
 			if tc.wantOwned {
 				g.Expect(finalBN.Annotations).
-					To(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt))
+					To(HaveKey(constants.AnnotationOwnsKarpenterDoNotDisrupt))
 				g.Expect(finalBN.Annotations).
-					To(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair))
+					To(HaveKey(constants.AnnotationOwnsKarpenterDoNotRepair))
 			} else {
 				g.Expect(finalBN.Annotations).
-					NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt))
+					NotTo(HaveKey(constants.AnnotationOwnsKarpenterDoNotDisrupt))
 				g.Expect(finalBN.Annotations).
-					NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair))
+					NotTo(HaveKey(constants.AnnotationOwnsKarpenterDoNotRepair))
 			}
 		})
 	}
@@ -1052,14 +1053,14 @@ func TestDriveRolloutDoesNotProtectStaging(t *testing.T) {
 	// The node must not have been assigned a reboot slot (it's still staging).
 	var finalBN bootcv1alpha1.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "staging-node"}, &finalBN)).To(Succeed())
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationInRebootSlot),
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot),
 		"slot must not be assigned during staging")
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotRepair))
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterDoNotDisrupt))
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationOwnsKarpenterDoNotRepair))
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationOwnsKarpenterDoNotDisrupt))
 	g.Expect(finalBN.Annotations).
-		NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotRepair))
+		NotTo(HaveKey(constants.AnnotationOwnsKarpenterNodeClaimDoNotRepair))
 	g.Expect(finalBN.Annotations).
-		NotTo(HaveKey(bootcv1alpha1.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt))
+		NotTo(HaveKey(constants.AnnotationOwnsKarpenterNodeClaimDoNotDisrupt))
 }
 
 // TestDriveRolloutDefersWhenKarpenterDisruptionActive verifies that driveRollout
@@ -1107,7 +1108,7 @@ func TestDriveRolloutDefersWhenKarpenterDisruptionActive(t *testing.T) {
 	// The node must not have been assigned a reboot slot.
 	var finalBN bootcv1alpha1.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "staged-node"}, &finalBN)).To(Succeed())
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationInRebootSlot),
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot),
 		"slot must not be assigned while Karpenter disruption is active")
 	g.Expect(rs.requeueAfter).To(Equal(karpenterRequeueInterval),
 		"active Karpenter disruption must schedule a retry")
@@ -1152,7 +1153,7 @@ func TestDriveRolloutDefersWhenNodeClaimAbsent(t *testing.T) {
 	// Slot must not have been assigned — the absent NodeClaim is unsafe.
 	var finalBN bootcv1alpha1.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "staged-node"}, &finalBN)).To(Succeed())
-	g.Expect(finalBN.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationInRebootSlot),
+	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot),
 		"slot must not be assigned when NodeClaim owner is missing")
 
 	// A requeue should be scheduled to retry.
@@ -1299,6 +1300,6 @@ func TestDriveRolloutSkipsDeferredCandidateToFillAvailableSlot(t *testing.T) {
 	var gotFirst, gotSecond bootcv1alpha1.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "node-a"}, &gotFirst)).To(Succeed())
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "node-b"}, &gotSecond)).To(Succeed())
-	g.Expect(gotFirst.Annotations).NotTo(HaveKey(bootcv1alpha1.AnnotationInRebootSlot))
-	g.Expect(gotSecond.Annotations).To(HaveKey(bootcv1alpha1.AnnotationInRebootSlot))
+	g.Expect(gotFirst.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot))
+	g.Expect(gotSecond.Annotations).To(HaveKey(constants.AnnotationInRebootSlot))
 }

@@ -14,6 +14,7 @@ import (
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/bootc-dev/bootc-operator/api/constants"
 	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -176,7 +177,7 @@ func TestSoftRebootUnsupportedBlocksNewSlots(t *testing.T) {
 			var bn bootcv1alpha1.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return bn.Annotations, err
-		}, 2*time.Second).ShouldNot(HaveKey(bootcv1alpha1.AnnotationInRebootSlot), "node %s", name)
+		}, 2*time.Second).ShouldNot(HaveKey(constants.AnnotationInRebootSlot), "node %s", name)
 	}
 
 	// Once bootc supports soft reboot, the block lifts and nodes proceed.
@@ -195,7 +196,7 @@ func TestSoftRebootUnsupportedBlocksNewSlots(t *testing.T) {
 			var bn bootcv1alpha1.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return bn.Annotations, err
-		}).Should(HaveKey(bootcv1alpha1.AnnotationInRebootSlot), "node %s", name)
+		}).Should(HaveKey(constants.AnnotationInRebootSlot), "node %s", name)
 	}
 }
 
@@ -231,7 +232,7 @@ func TestRebootOnlyPoolIgnoresMissingSoftReboot(t *testing.T) {
 		var bn bootcv1alpha1.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &bn)
 		return bn.Annotations, err
-	}).Should(HaveKey(bootcv1alpha1.AnnotationInRebootSlot))
+	}).Should(HaveKey(constants.AnnotationInRebootSlot))
 }
 
 func TestSoftRebootBlockKeepsSlottedNodes(t *testing.T) {
@@ -273,7 +274,7 @@ func TestSoftRebootBlockKeepsSlottedNodes(t *testing.T) {
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "slotted-a"}, &bn)
 		return &bn, err
 	}).Should(And(
-		HaveField("Annotations", HaveKey(bootcv1alpha1.AnnotationInRebootSlot)),
+		HaveField("Annotations", HaveKey(constants.AnnotationInRebootSlot)),
 		HaveField("Spec.DesiredImageState", Equal(bootcv1alpha1.DesiredImageStateBooted)),
 	))
 
@@ -294,11 +295,11 @@ func TestSoftRebootBlockKeepsSlottedNodes(t *testing.T) {
 		var bn bootcv1alpha1.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "slotted-b"}, &bn)
 		return &bn, err
-	}, time.Second).Should(HaveField("Annotations", Not(HaveKey(bootcv1alpha1.AnnotationInRebootSlot))))
+	}, time.Second).Should(HaveField("Annotations", Not(HaveKey(constants.AnnotationInRebootSlot))))
 
 	var a bootcv1alpha1.BootcNode
 	g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: "slotted-a"}, &a)).To(Succeed())
-	g.Expect(a.Annotations).To(HaveKey(bootcv1alpha1.AnnotationInRebootSlot))
+	g.Expect(a.Annotations).To(HaveKey(constants.AnnotationInRebootSlot))
 	g.Expect(a.Spec.DesiredImageState).To(Equal(bootcv1alpha1.DesiredImageStateBooted))
 }
 
