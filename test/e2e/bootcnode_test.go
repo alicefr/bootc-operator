@@ -1046,7 +1046,8 @@ func TestControllerRecovery(t *testing.T) {
 
 	// Phase 4: Scale the controller to zero, interrupting the rollout. Restore
 	// it on cleanup in case the test fails while scaled down.
-	t.Cleanup(func() { scaleController(t, env, ctx, 1) })
+	replicas := controllerReplicas(t, env, ctx)
+	t.Cleanup(func() { scaleController(t, env, ctx, replicas) })
 	scaleController(t, env, ctx, 0)
 	t.Logf("Controller scaled to zero mid-rollout")
 
@@ -1072,7 +1073,7 @@ func TestControllerRecovery(t *testing.T) {
 
 	// Phase 6: Restore the controller. The recovered controller must resume and
 	// complete the interrupted rollout.
-	scaleController(t, env, ctx, 1)
+	scaleController(t, env, ctx, replicas)
 	t.Logf("Controller restored; waiting for the interrupted rollout to finish")
 
 	testutil.WaitForNodeIdle(t, g, ctx, env.Client, nodeName, testutil.NodeRebootTimeout,
@@ -1084,6 +1085,21 @@ func TestControllerRecovery(t *testing.T) {
 	// Verify pool status after recovery.
 	g.Eventually(fetchPoolStatus(ctx, env.Client, pool)).
 		Should(poolAllUpdated(1, env.NodeImageUpdateDigest()))
+}
+
+// controllerReplicas returns the replica count of the operator's controller
+// Deployment, so a test can put it back after scaling it down.
+func controllerReplicas(t *testing.T, env *e2eutil.Env, ctx context.Context) int32 {
+	t.Helper()
+
+	g := NewWithT(t)
+	var deploy appsv1.Deployment
+	g.Expect(env.Client.Get(ctx, client.ObjectKey{
+		Namespace: testutil.OperatorNamespaceName,
+		Name:      "bootc-operator-controller",
+	}, &deploy)).To(Succeed())
+	g.Expect(deploy.Spec.Replicas).NotTo(BeNil())
+	return *deploy.Spec.Replicas
 }
 
 // scaleController scales the operator's controller Deployment to the

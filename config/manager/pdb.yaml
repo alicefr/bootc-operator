@@ -1,0 +1,22 @@
+# The API server calls the manager to convert every v1alpha1 request, and the
+# operator drains nodes, possibly its own. Keep one replica up through a drain.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: controller-manager
+  namespace: system
+  labels:
+    control-plane: controller-manager
+    app.kubernetes.io/name: bootc-operator
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  minAvailable: 1
+  # A replica that is not ready, such as one still waiting for its
+  # certificate, must not stop a drain.
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      control-plane: controller-manager
+      app.kubernetes.io/name: bootc-operator
+      app.kubernetes.io/component: controller

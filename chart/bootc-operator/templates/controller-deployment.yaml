@@ -11,7 +11,7 @@ spec:
       control-plane: controller-manager
       app.kubernetes.io/name: bootc-operator
       app.kubernetes.io/component: controller
-  replicas: 1
+  replicas: 2
   template:
     metadata:
       annotations:
@@ -21,6 +21,17 @@ spec:
         app.kubernetes.io/name: bootc-operator
         app.kubernetes.io/component: controller
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    control-plane: controller-manager
+                    app.kubernetes.io/name: bootc-operator
+                    app.kubernetes.io/component: controller
       tolerations:
         - key: node-role.kubernetes.io/control-plane
           operator: Exists

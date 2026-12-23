@@ -202,22 +202,26 @@ gen_binding "$CONFIG_DIR/rbac/leader_election_role_binding.yaml" \
     "$CHART_DIR/templates/leader-election-rolebinding.yaml" \
     leader-election Role leader-election controller
 
-# gen_sa SOURCE OUTPUT SA_NAME
-gen_sa() {
+# gen_object SOURCE OUTPUT NAME
+#   Any namespaced object named after the release, such as a ServiceAccount.
+gen_object() {
     local source="$1" output="$2" name="$3"
 
     "$YQ" -I2 "
         .metadata.name = \"HELM_FULLNAME-${name}\" |
         .metadata.namespace = \"HELM_NAMESPACE\" |
         del(.metadata.labels) |
-        .metadata.labels.HELM_LABELS_PLACEHOLDER = true
+        .metadata.labels.HELM_LABELS_PLACEHOLDER = true |
+        ... comments=\"\"
     " "$source" | helm_sed | sed \
         -e '/HELM_LABELS_PLACEHOLDER/c\    {{- include "bootc-operator.labels" . | nindent 4 }}' \
     > "$output"
 }
 
-gen_sa "$CONFIG_DIR/rbac/controller_service_account.yaml" \
+gen_object "$CONFIG_DIR/rbac/controller_service_account.yaml" \
     "$CHART_DIR/templates/controller-serviceaccount.yaml" controller
-gen_sa "$CONFIG_DIR/rbac/daemon_service_account.yaml" \
+gen_object "$CONFIG_DIR/rbac/daemon_service_account.yaml" \
     "$CHART_DIR/templates/daemon-serviceaccount.yaml" daemon
+gen_object "$CONFIG_DIR/manager/pdb.yaml" \
+    "$CHART_DIR/templates/controller-pdb.yaml" controller
 echo "Synced bindings and service accounts"

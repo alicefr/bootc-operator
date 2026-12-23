@@ -23,7 +23,9 @@ spec:
       control-plane: controller-manager
       app.kubernetes.io/name: bootc-operator
       app.kubernetes.io/component: controller
-  replicas: 1
+  # Two replicas keep conversion available while a node, possibly this one,
+  # drains. Leader election leaves one active reconciler; all serve conversion.
+  replicas: 2
   template:
     metadata:
       annotations:
@@ -53,6 +55,17 @@ spec:
       #             operator: In
       #             values:
       #               - linux
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  control-plane: controller-manager
+                  app.kubernetes.io/name: bootc-operator
+                  app.kubernetes.io/component: controller
       tolerations:
       - key: node-role.kubernetes.io/control-plane
         operator: Exists

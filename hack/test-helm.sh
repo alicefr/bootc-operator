@@ -118,4 +118,10 @@ render_crds() {
 check_conversion "$(render_crds)" "Webhook $NS/bootc-operator-webhook none"
 check_conversion "$(render_crds --set webhook.serviceNamespace=elsewhere)" \
     "Webhook elsewhere/bootc-operator-webhook none"
+
+# Two controller replicas behind a budget that keeps one up through a drain.
+got=$(echo "$manifests" | "$YQ" -N 'select(.kind == "Deployment") | .spec.replicas')
+[ "$got" = "2" ] || fail "controller replicas [$got]"
+got=$(echo "$manifests" | "$YQ" -N 'select(.kind == "PodDisruptionBudget") | .spec.minAvailable')
+[ "$got" = "1" ] || fail "controller PodDisruptionBudget minAvailable [$got]"
 echo "ok"

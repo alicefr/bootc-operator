@@ -574,7 +574,8 @@ func TestEffectivePullSecretNamespaces(t *testing.T) {
 	}
 }
 
-// waitForOperatorReady polls until the operator deployment has one available and up-to-date replica.
+// waitForOperatorReady polls until every desired replica of the operator
+// deployment is available and up to date.
 func waitForOperatorReady(
 	t *testing.T,
 	g Gomega,
@@ -586,14 +587,16 @@ func waitForOperatorReady(
 		var d appsv1.Deployment
 		g.Expect(c.Get(ctx, operatorDeployKey(), &d)).To(Succeed())
 		g.Expect(d.Status.ObservedGeneration).To(BeNumerically(">=", d.Generation))
-		g.Expect(d.Status.Replicas).To(Equal(int32(1)))
-		g.Expect(d.Status.UpdatedReplicas).To(Equal(int32(1)))
-		g.Expect(d.Status.AvailableReplicas).To(Equal(int32(1)))
+		g.Expect(d.Spec.Replicas).NotTo(BeNil())
+		want := *d.Spec.Replicas
+		g.Expect(d.Status.Replicas).To(Equal(want))
+		g.Expect(d.Status.UpdatedReplicas).To(Equal(want))
+		g.Expect(d.Status.AvailableReplicas).To(Equal(want))
 	}).WithTimeout(3*time.Minute).Should(Succeed(),
 		"expected operator deployment to be ready")
 }
 
-// waitForOperatorLeader waits until the only running controller pod holds
+// waitForOperatorLeader waits until one of the running controller pods holds
 // the leader election lease. A ready pod does not lead until the lease of
 // a terminated predecessor expires.
 func waitForOperatorLeader(
@@ -618,7 +621,7 @@ func waitForOperatorLeader(
 				running = append(running, p.Name)
 			}
 		}
-		g.Expect(running).To(HaveLen(1))
+		g.Expect(running).NotTo(BeEmpty())
 
 		var lease coordinationv1.Lease
 		g.Expect(c.Get(ctx, client.ObjectKey{
@@ -626,9 +629,11 @@ func waitForOperatorLeader(
 			Name:      "bootc-operator.bootc.dev",
 		}, &lease)).To(Succeed())
 		g.Expect(lease.Spec.HolderIdentity).NotTo(BeNil())
-		g.Expect(*lease.Spec.HolderIdentity).To(HavePrefix(running[0] + "_"))
+		// The identity is "<pod name>_<uuid>" and pod names have no underscore.
+		holder, _, _ := strings.Cut(*lease.Spec.HolderIdentity, "_")
+		g.Expect(running).To(ContainElement(holder))
 	}).WithTimeout(3*time.Minute).Should(Succeed(),
-		"expected the running controller to hold the leader election lease")
+		"expected a running controller to hold the leader election lease")
 }
 
 // readOperatorConfig returns the optional administrator-owned instance. An
