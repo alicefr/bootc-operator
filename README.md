@@ -113,7 +113,7 @@ A BootcNodePool defines a group of nodes and the OS image they should run.
 Nodes are selected by label:
 
 ```yaml
-apiVersion: node.bootc.dev/v1alpha1
+apiVersion: node.bootc.dev/v1alpha2
 kind: BootcNodePool
 metadata:
   name: workers

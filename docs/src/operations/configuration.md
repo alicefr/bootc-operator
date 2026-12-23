@@ -1,14 +1,14 @@
 # Configuring the operator
 
 Configure the controller and daemon with a cluster-scoped
-`BootcOperatorConfig`. Its typed `node.bootc.dev/v1alpha1` API keeps
+`BootcOperatorConfig`. Its typed `node.bootc.dev/v1alpha2` API keeps
 administrator settings separate from installation manifests. Choose any valid
 Kubernetes resource name; use at most one configuration in the cluster.
 
 For example:
 
 ```yaml
-apiVersion: node.bootc.dev/v1alpha1
+apiVersion: node.bootc.dev/v1alpha2
 kind: BootcOperatorConfig
 metadata:
   name: cluster

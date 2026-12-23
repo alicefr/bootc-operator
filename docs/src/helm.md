@@ -49,6 +49,38 @@ The checked-in `appVersion` can lag behind the source. To test the current
 code, use the [custom image](#custom-image) example in place of the final
 command and point it at an image built from your checkout.
 
+## Conversion webhook
+
+The CRDs serve `v1alpha1` and `v1alpha2` and convert between them through a
+webhook in the controller (see [API versions](concepts.md#api-versions)). The
+charts set this up without further configuration:
+
+- The controller runs two replicas behind a `PodDisruptionBudget` that keeps
+  one available, because every `v1alpha1` request goes through the webhook.
+  Both serve conversions; leader election still keeps one active reconciler.
+  On a cluster with a single schedulable node both replicas share it, so
+  draining that node waits for the budget to allow evicting the second one.
+- The `bootc-operator-webhook` Service and the `bootc-operator-webhook-cert`
+  Secret have fixed names, whatever the release is called. The controller fills
+  the Secret with a CA and a serving certificate, renews them, and writes the
+  CA into the `caBundle` of each CRD. No cert-manager is needed. Do not put a
+  `caBundle` in your own CRD manifests: it would be overwritten.
+- The controller needs permission to update that one Secret and its own three
+  CRDs. The operator chart grants it.
+
+The CRDs name the Service in the namespace of the `bootc-operator-crds`
+release. Install that release in the operator's namespace, as the commands
+here do, or set `webhook.serviceNamespace` on it to that namespace.
+
+The CRDs convert through the webhook as soon as the CRDs release is installed
+or upgraded, but the webhook only answers once the operator pods are ready.
+Until then, writes through `v1alpha1` fail, including those of a still running
+older operator. Expect this for the minute or so between the two upgrade
+commands. Reads, and everything through `v1alpha2`, keep working. If the CRDs
+are installed without the operator chart, or from `config/crd` alone with the
+default conversion, nothing converts: `v1alpha1` is served but a stored
+`v1alpha1` object cannot be read as `v1alpha2`.
+
 ### Configure before first startup
 
 Neither chart creates a `BootcOperatorConfig` instance. After installing
@@ -158,6 +190,13 @@ for CR overrides and CLI fallback, including restricting access to the operator 
 
 Upgrade the CRDs first. Use the same target version for both charts.
 
+Upgrading from a release that only served `v1alpha1` stores objects as
+`v1alpha2` from then on. This cannot be undone: going back to an earlier chart
+version is not supported. Objects not yet rewritten are converted when read, so
+nothing needs migrating by hand. See the
+[conversion webhook](#conversion-webhook) for what to expect between the two
+commands.
+
 ```bash
 CHART_VERSION=X.Y.Z
 CHARTS=oci://ghcr.io/bootc-dev/bootc-operator/charts
@@ -213,6 +252,8 @@ make helm
 
 ## Values
 
+Operator chart (`bootc-operator`):
+
 | Key | Default | Description |
 |-----|---------|-------------|
 | `image.repository` | `ghcr.io/bootc-dev/bootc-operator` | Operator image repository |
@@ -222,3 +263,9 @@ make helm
 | `pullSecretNamespaces` | `[]` | Extra pool pull-secret namespaces; non-empty values configure a CLI fallback and namespaced RBAC |
 | `controller.extraArgs` | `[]` | Extra arguments for the controller |
 | `daemon.extraArgs` | `[]` | Extra arguments for the node daemon |
+
+CRDs chart (`bootc-operator-crds`):
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `webhook.serviceNamespace` | `""` (release namespace) | Namespace of the `bootc-operator-webhook` Service named in the CRDs |

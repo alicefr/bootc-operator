@@ -18,6 +18,18 @@ The status of a `BootcNode` reflects the information reported by `bootc status`
 on that node: the currently booted image, any staged image, and the rollback
 entry if one is available.
 
+## API versions
+
+The API group `node.bootc.dev` serves two versions. `v1alpha2` is the current
+one, and the one objects are stored in. `v1alpha1` is deprecated but still
+served, so existing manifests and clients keep working; the API server warns
+when a client uses it. Both versions show the same objects: the operator
+converts between them through a webhook, without losing any field, and an
+object written through one version reads back through the other.
+
+Use `v1alpha2` in new manifests. `v1alpha1` will be removed in a later
+release, once its remaining users have moved.
+
 ## Image references
 
 A pool's `spec.image.ref` can be either a digest reference

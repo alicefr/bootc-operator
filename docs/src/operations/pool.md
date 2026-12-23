@@ -6,7 +6,7 @@ A `BootcNodePool` tells the operator which nodes to manage and what OS image
 they should be running. Create one by applying a manifest to your cluster:
 
 ```yaml
-apiVersion: node.bootc.dev/v1alpha1
+apiVersion: node.bootc.dev/v1alpha2
 kind: BootcNodePool
 metadata:
   name: workers
@@ -135,7 +135,7 @@ kubectl create secret docker-registry my-pull-secret \
 ```
 
 ```yaml
-apiVersion: node.bootc.dev/v1alpha1
+apiVersion: node.bootc.dev/v1alpha2
 kind: BootcNodePool
 metadata:
   name: workers
