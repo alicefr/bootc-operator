@@ -21,8 +21,11 @@ import (
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/config"
 	"github.com/bootc-dev/bootc-operator/internal/controller"
@@ -133,17 +136,20 @@ func TestOperatorUpgrade(t *testing.T) {
 	waitForOperatorReady(t, g, ctx, env.Client)
 	t.Logf("Released operator %s installed via Helm", releaseTag)
 
-	// Phase 2: Verify the released version works.
+	// Phase 2: Verify the released version works. Its CRDs serve only
+	// v1alpha1, so the pool is created and the node read through that
+	// version, which is also how the objects are stored from here on.
+	oldClient := newV1alpha1Client(t)
 	nodeName := env.AddNode(t)
 
 	pool := env.NewPool("upgrade", env.NodeImageDigestedPullSpec())
-	g.Expect(env.Client.Create(ctx, pool)).To(Succeed())
+	g.Expect(oldClient.Create(ctx, pool)).To(Succeed())
 
-	testutil.WaitForNodeIdle(t, g, ctx, env.Client, nodeName, 3*time.Minute)
+	testutil.WaitForNodeIdle(t, g, ctx, oldClient, nodeName, 3*time.Minute)
 
 	var originalNode bootcv1alpha2.BootcNode
 	nodeKey := client.ObjectKey{Name: nodeName}
-	g.Expect(env.Client.Get(ctx, nodeKey, &originalNode)).To(Succeed())
+	g.Expect(oldClient.Get(ctx, nodeKey, &originalNode)).To(Succeed())
 	t.Logf("Node %q is Idle with released operator", nodeName)
 
 	// Phase 3: Upgrade via Helm to the current version.
@@ -160,7 +166,9 @@ func TestOperatorUpgrade(t *testing.T) {
 
 	t.Logf("Upgraded operator to current version via Helm")
 
-	// Verify the pre-existing pool and node survived the upgrade.
+	// Verify the pre-existing pool and node survived the upgrade. They were
+	// stored as v1alpha1, so reading them as v1alpha2 goes through the
+	// conversion webhook.
 	testutil.WaitForNodeIdle(t, g, ctx, env.Client, nodeName, 3*time.Minute)
 	g.Eventually(fetchPoolStatus(ctx, env.Client, pool)).
 		Should(poolAllUpdated(1, env.NodeImageDigest()))
@@ -174,6 +182,8 @@ func TestOperatorUpgrade(t *testing.T) {
 	g.Expect(currentNode.UID).To(Equal(originalNode.UID), "upgrade replaced BootcNode %s", nodeName)
 
 	t.Logf("Pool and node survived the upgrade in expected state")
+
+	checkBothVersions(t, g, ctx, env.Client, pool, nodeName)
 
 	// Phase 4: Verify the operator still works after upgrade by
 	// triggering a node image update and verifying the full update
@@ -195,6 +205,101 @@ func TestOperatorUpgrade(t *testing.T) {
 
 	g.Eventually(fetchPoolStatus(ctx, env.Client, pool)).
 		Should(poolAllUpdated(1, env.NodeImageUpdateDigest()))
+}
+
+// newV1alpha1Client returns a client that sends the v1alpha2 Go types as
+// node.bootc.dev/v1alpha1. The CRDs of a released operator serve only
+// v1alpha1, and before the first schema change the two versions are the same
+// on the wire, so this lets the shared helpers talk to the old API.
+func newV1alpha1Client(t *testing.T) client.Client {
+	t.Helper()
+
+	s := runtime.NewScheme()
+	gv := bootcv1alpha1.GroupVersion
+	for kind, obj := range map[string]runtime.Object{
+		"BootcNode":         &bootcv1alpha2.BootcNode{},
+		"BootcNodeList":     &bootcv1alpha2.BootcNodeList{},
+		"BootcNodePool":     &bootcv1alpha2.BootcNodePool{},
+		"BootcNodePoolList": &bootcv1alpha2.BootcNodePoolList{},
+	} {
+		s.AddKnownTypeWithName(gv.WithKind(kind), obj)
+	}
+	metav1.AddToGroupVersion(s, gv)
+
+	cfg, err := clientcmd.BuildConfigFromFlags("", os.Getenv("KUBECONFIG"))
+	if err != nil {
+		t.Fatalf("building rest config from kubeconfig: %v", err)
+	}
+	c, err := client.New(cfg, client.Options{Scheme: s})
+	if err != nil {
+		t.Fatalf("creating v1alpha1 client: %v", err)
+	}
+	return c
+}
+
+// checkBothVersions verifies the API after an upgrade from a release that
+// served only v1alpha1: the CRDs convert through the webhook, which has its
+// CA, objects are stored as v1alpha2, and a pool and node read the same
+// through both versions, whichever version writes to them.
+func checkBothVersions(
+	t *testing.T,
+	g Gomega,
+	ctx context.Context,
+	c client.Client,
+	pool *bootcv1alpha2.BootcNodePool,
+	nodeName string,
+) {
+	t.Helper()
+
+	for _, name := range operatorCRDNames {
+		g.Eventually(func(g Gomega) {
+			var crd apiextensionsv1.CustomResourceDefinition
+			g.Expect(c.Get(ctx, client.ObjectKey{Name: name}, &crd)).To(Succeed())
+			g.Expect(crd.Spec.Conversion).NotTo(BeNil())
+			g.Expect(crd.Spec.Conversion.Strategy).To(Equal(apiextensionsv1.WebhookConverter))
+			g.Expect(crd.Spec.Conversion.Webhook.ClientConfig.CABundle).NotTo(BeEmpty(),
+				"the manager must inject the CA bundle")
+			g.Expect(crd.Status.StoredVersions).To(ContainElement("v1alpha2"))
+			versions := map[string]bool{}
+			for _, v := range crd.Spec.Versions {
+				versions[v.Name] = v.Served
+			}
+			g.Expect(versions).To(Equal(map[string]bool{"v1alpha1": true, "v1alpha2": true}))
+		}).WithTimeout(time.Minute).Should(Succeed(), "CRD %s", name)
+	}
+
+	// Writing through v1alpha1 must show up in v1alpha2 and read back as the
+	// same object from both.
+	key := client.ObjectKeyFromObject(pool)
+	var oldPool bootcv1alpha1.BootcNodePool
+	g.Expect(c.Get(ctx, key, &oldPool)).To(Succeed())
+	patched := oldPool.DeepCopy()
+	if patched.Annotations == nil {
+		patched.Annotations = map[string]string{}
+	}
+	patched.Annotations["e2e.bootc.dev/written-via"] = "v1alpha1"
+	g.Expect(c.Patch(ctx, patched, client.MergeFrom(&oldPool))).To(Succeed())
+
+	var newPool bootcv1alpha2.BootcNodePool
+	g.Expect(c.Get(ctx, key, &newPool)).To(Succeed())
+	g.Expect(newPool.Annotations).To(HaveKeyWithValue("e2e.bootc.dev/written-via", "v1alpha1"))
+	g.Expect(c.Get(ctx, key, &oldPool)).To(Succeed())
+	g.Expect(oldPool.Spec.Image.Ref).To(Equal(newPool.Spec.Image.Ref))
+	g.Expect(oldPool.Spec.NodeSelector).To(Equal(newPool.Spec.NodeSelector))
+	g.Expect(oldPool.Status.NodeCount).To(Equal(newPool.Status.NodeCount))
+	g.Expect(oldPool.Status.DeployedDigest).To(Equal(newPool.Status.DeployedDigest))
+
+	var oldNode bootcv1alpha1.BootcNode
+	var newNode bootcv1alpha2.BootcNode
+	g.Expect(c.Get(ctx, client.ObjectKey{Name: nodeName}, &oldNode)).To(Succeed())
+	g.Expect(c.Get(ctx, client.ObjectKey{Name: nodeName}, &newNode)).To(Succeed())
+	g.Expect(oldNode.Spec.DesiredImage).To(Equal(newNode.Spec.DesiredImage))
+	g.Expect(oldNode.Spec.DesiredImageState).To(BeEquivalentTo(newNode.Spec.DesiredImageState))
+	g.Expect(oldNode.Status.Booted).NotTo(BeNil())
+	g.Expect(newNode.Status.Booted).NotTo(BeNil())
+	g.Expect(oldNode.Status.Booted.ImageDigest).To(Equal(newNode.Status.Booted.ImageDigest))
+
+	t.Logf("Pool and node read the same through v1alpha1 and v1alpha2")
 }
 
 // uninstallOperator removes the operator. Custom resources are deleted

@@ -29,6 +29,7 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
 	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -529,11 +530,14 @@ func sanitizeTestName(name string) string {
 var registerSchemes sync.Once
 
 // buildClient creates a controller-runtime client from the kubeconfig
-// with the bootc CRD scheme registered.
+// with the bootc CRD scheme registered, both API versions of it.
 func buildClient(t *testing.T, kubeconfigPath string) client.Client {
 	t.Helper()
 
 	registerSchemes.Do(func() {
+		if err := bootcv1alpha1.AddToScheme(scheme.Scheme); err != nil {
+			t.Fatalf("adding bootc v1alpha1 scheme: %v", err)
+		}
 		if err := bootcv1alpha2.AddToScheme(scheme.Scheme); err != nil {
 			t.Fatalf("adding bootc scheme: %v", err)
 		}
