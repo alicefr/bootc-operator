@@ -244,6 +244,7 @@ type BootcNodePoolStatus struct {
 }
 
 // +kubebuilder:object:root=true
+// +kubebuilder:deprecatedversion:warning="node.bootc.dev/v1alpha1 is deprecated, use node.bootc.dev/v1alpha2"
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:scope=Cluster,shortName=bnp
 // +kubebuilder:printcolumn:name="Nodes",type=integer,JSONPath=`.status.nodeCount`

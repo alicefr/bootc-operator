@@ -61,6 +61,7 @@ type BootcOperatorConfigSpec struct {
 }
 
 // +kubebuilder:object:root=true
+// +kubebuilder:deprecatedversion:warning="node.bootc.dev/v1alpha1 is deprecated, use node.bootc.dev/v1alpha2"
 // +kubebuilder:resource:scope=Cluster
 
 // BootcOperatorConfig configures the controller and node daemons in a cluster.
