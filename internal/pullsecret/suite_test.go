@@ -20,7 +20,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
 
@@ -34,7 +34,7 @@ var k8sClient client.Client
 func TestMain(m *testing.M) {
 	ctrl.SetLogger(zap.New(zap.UseDevMode(true)))
 
-	if err := bootcv1alpha1.AddToScheme(scheme.Scheme); err != nil {
+	if err := bootcv1alpha2.AddToScheme(scheme.Scheme); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to add scheme: %v\n", err)
 		os.Exit(1)
 	}

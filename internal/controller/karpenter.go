@@ -21,7 +21,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/karpenter"
 )
 
@@ -213,7 +213,7 @@ func annotationsEqual(a, b map[string]string) bool {
 // ownerKey when target does not already have the requested value. It does not
 // rewrite the owner when ownership is already recorded.
 func ensureOwnedAnnotation(
-	owner *bootcv1alpha1.BootcNode,
+	owner *bootcv1alpha2.BootcNode,
 	target metav1.Object,
 	ownerKey, targetKey, value string,
 ) bool {
@@ -248,7 +248,7 @@ func ensureOwnedAnnotation(
 //
 // The map index on a nil annotations map is safe in Go and returns ("", false).
 func removeOwnedAnnotation(
-	owner *bootcv1alpha1.BootcNode,
+	owner *bootcv1alpha2.BootcNode,
 	target metav1.Object,
 	ownerKey, targetKey string,
 ) bool {

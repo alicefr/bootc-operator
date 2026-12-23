@@ -13,7 +13,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
 
@@ -29,7 +29,7 @@ func aggregatedData(ctx context.Context) (map[string][]byte, error) {
 
 // newAggregatorPool returns a pool that references the given pull secret and
 // selects no node, so only the aggregator acts on it.
-func newAggregatorPool(name, secretName, secretNamespace string) *bootcv1alpha1.BootcNodePool {
+func newAggregatorPool(name, secretName, secretNamespace string) *bootcv1alpha2.BootcNodePool {
 	return testutil.NewPool(name, testutil.ImageDigestRefA,
 		testutil.WithNodeSelector(map[string]string{"bootc.dev/aggregator-test": name}),
 		testutil.WithPullSecret(secretName, secretNamespace),
@@ -152,13 +152,13 @@ func TestPullSecretAggregatorUpdatesAndRemovesKey(t *testing.T) {
 	// The key stays while any pool references the secret.
 	g.Expect(k8sClient.Delete(ctx, pool1)).To(Succeed())
 	g.Eventually(func() error {
-		return k8sClient.Get(ctx, client.ObjectKeyFromObject(pool1), &bootcv1alpha1.BootcNodePool{})
+		return k8sClient.Get(ctx, client.ObjectKeyFromObject(pool1), &bootcv1alpha2.BootcNodePool{})
 	}).Should(Satisfy(apierrors.IsNotFound))
 	g.Consistently(aggregatedData, "2s", pollInterval).WithArguments(ctx).Should(HaveKey(key))
 
 	// Dropping the last reference removes the key; the Secret is kept.
 	g.Eventually(func() error {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool2), &p); err != nil {
 			return err
 		}
@@ -198,7 +198,7 @@ func TestPullSecretAggregatorSkipsInvalidReferences(t *testing.T) {
 	g.Expect(k8sClient.Create(ctx, valid)).To(Succeed())
 	t.Cleanup(func() { _ = k8sClient.Delete(ctx, valid) })
 
-	for _, p := range []*bootcv1alpha1.BootcNodePool{
+	for _, p := range []*bootcv1alpha2.BootcNodePool{
 		// The namespace is not allowed, hence not cached: reading from it
 		// would fail the reconcile and block the valid key below.
 		newAggregatorPool("agg-skip-denied", "agg-denied-secret", "agg-denied-ns"),

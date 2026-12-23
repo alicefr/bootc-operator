@@ -15,36 +15,36 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
 
 const (
-	featDownloadOnly = bootcv1alpha1.BootcFeatureDownloadOnly
-	featSoftReboot   = bootcv1alpha1.BootcFeatureSoftReboot
+	featDownloadOnly = bootcv1alpha2.BootcFeatureDownloadOnly
+	featSoftReboot   = bootcv1alpha2.BootcFeatureSoftReboot
 )
 
 func featureNode(
 	name string,
 	observed int64,
 	degraded bool,
-	features ...bootcv1alpha1.BootcFeature,
-) *bootcv1alpha1.BootcNode {
+	features ...bootcv1alpha2.BootcFeature,
+) *bootcv1alpha2.BootcNode {
 	bn := testutil.NewBootcNode(name, testImageDigestRefB)
 	bn.Status.ObservedGeneration = observed
 	bn.Status.BootcFeatures = features
 	if degraded {
 		bn.Status.Conditions = []metav1.Condition{{
-			Type:   bootcv1alpha1.NodeDegraded,
+			Type:   bootcv1alpha2.NodeDegraded,
 			Status: metav1.ConditionTrue,
-			Reason: bootcv1alpha1.NodeReasonError,
+			Reason: bootcv1alpha2.NodeReasonError,
 		}}
 	}
 	return bn
 }
 
 func TestNodesLackingFeature(t *testing.T) {
-	nodes := map[string]*bootcv1alpha1.BootcNode{
+	nodes := map[string]*bootcv1alpha2.BootcNode{
 		"b-old":        featureNode("b-old", 1, false),
 		"a-download":   featureNode("a-download", 1, false, featDownloadOnly),
 		"c-full":       featureNode("c-full", 1, false, featDownloadOnly, featSoftReboot),
@@ -54,22 +54,22 @@ func TestNodesLackingFeature(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		features []bootcv1alpha1.BootcFeature
+		features []bootcv1alpha2.BootcFeature
 		want     []string
 	}{
 		{
 			name:     "soft reboot",
-			features: []bootcv1alpha1.BootcFeature{featSoftReboot},
+			features: []bootcv1alpha2.BootcFeature{featSoftReboot},
 			want:     []string{"a-download", "b-old"},
 		},
 		{
 			name:     "download only",
-			features: []bootcv1alpha1.BootcFeature{featDownloadOnly},
+			features: []bootcv1alpha2.BootcFeature{featDownloadOnly},
 			want:     []string{"b-old"},
 		},
 		{
 			name:     "any of both",
-			features: []bootcv1alpha1.BootcFeature{featSoftReboot, featDownloadOnly},
+			features: []bootcv1alpha2.BootcFeature{featSoftReboot, featDownloadOnly},
 			want:     []string{"a-download", "b-old"},
 		},
 	}
@@ -89,10 +89,10 @@ func simulateDaemonFeatures(
 	ctx context.Context,
 	nodeName string,
 	observed bool,
-	features ...bootcv1alpha1.BootcFeature,
+	features ...bootcv1alpha2.BootcFeature,
 ) {
 	g.Expect(retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		if err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bn); err != nil {
 			return err
 		}
@@ -126,7 +126,7 @@ func TestSoftRebootUnsupportedBlocksNewSlots(t *testing.T) {
 	pool := testutil.NewPool(poolName, testImageDigestRefB,
 		testutil.WithWorkerSelector(),
 		testutil.WithMaxUnavailable(intstr.FromInt32(2)),
-		testutil.WithRebootPolicy(bootcv1alpha1.RebootPolicyAllowSoftReboot),
+		testutil.WithRebootPolicy(bootcv1alpha2.RebootPolicyAllowSoftReboot),
 	)
 	g.Expect(k8sClient.Create(ctx, pool)).To(Succeed())
 	t.Cleanup(func() {
@@ -135,7 +135,7 @@ func TestSoftRebootUnsupportedBlocksNewSlots(t *testing.T) {
 
 	for _, name := range nodeNames {
 		g.Eventually(func() error {
-			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha1.BootcNode{})
+			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha2.BootcNode{})
 		}).Should(Succeed())
 	}
 	// Report the features before the Staged state, as a daemon does in a
@@ -144,17 +144,17 @@ func TestSoftRebootUnsupportedBlocksNewSlots(t *testing.T) {
 	simulateDaemonFeatures(g, ctx, "soft-old", true)
 	simulateDaemonFeatures(g, ctx, "soft-unreported", false)
 	for _, name := range nodeNames {
-		simulateDaemonStatus(g, ctx, name, testDigestA, bootcv1alpha1.NodeReasonStaged)
+		simulateDaemonStatus(g, ctx, name, testDigestA, bootcv1alpha2.NodeReasonStaged)
 	}
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: poolName}, &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolSoftRebootUnsupported),
+		HaveField("Reason", bootcv1alpha2.PoolSoftRebootUnsupported),
 		HaveField(
 			"Message",
 			And(ContainSubstring("soft-old"), Not(ContainSubstring("soft-unreported"))),
@@ -170,11 +170,11 @@ func TestSoftRebootUnsupportedBlocksNewSlots(t *testing.T) {
 			}
 		}
 		return reasons, err
-	}).Should(ContainElement(bootcv1alpha1.PoolSoftRebootUnsupported))
+	}).Should(ContainElement(bootcv1alpha2.PoolSoftRebootUnsupported))
 
 	for _, name := range nodeNames {
 		g.Consistently(func() (map[string]string, error) {
-			var bn bootcv1alpha1.BootcNode
+			var bn bootcv1alpha2.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return bn.Annotations, err
 		}, 2*time.Second).ShouldNot(HaveKey(constants.AnnotationInRebootSlot), "node %s", name)
@@ -184,16 +184,16 @@ func TestSoftRebootUnsupportedBlocksNewSlots(t *testing.T) {
 	simulateDaemonFeatures(g, ctx, "soft-old", true, featDownloadOnly, featSoftReboot)
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: poolName}, &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionFalse),
 	)))
 	for _, name := range nodeNames {
 		g.Eventually(func() (map[string]string, error) {
-			var bn bootcv1alpha1.BootcNode
+			var bn bootcv1alpha2.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return bn.Annotations, err
 		}).Should(HaveKey(constants.AnnotationInRebootSlot), "node %s", name)
@@ -223,13 +223,13 @@ func TestRebootOnlyPoolIgnoresMissingSoftReboot(t *testing.T) {
 	})
 
 	g.Eventually(func() error {
-		return k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &bootcv1alpha1.BootcNode{})
+		return k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &bootcv1alpha2.BootcNode{})
 	}).Should(Succeed())
 	simulateDaemonFeatures(g, ctx, node.Name, true)
-	simulateDaemonStatus(g, ctx, node.Name, testDigestA, bootcv1alpha1.NodeReasonStaged)
+	simulateDaemonStatus(g, ctx, node.Name, testDigestA, bootcv1alpha2.NodeReasonStaged)
 
 	g.Eventually(func() (map[string]string, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &bn)
 		return bn.Annotations, err
 	}).Should(HaveKey(constants.AnnotationInRebootSlot))
@@ -253,7 +253,7 @@ func TestSoftRebootBlockKeepsSlottedNodes(t *testing.T) {
 	pool := testutil.NewPool(poolName, testImageDigestRefB,
 		testutil.WithWorkerSelector(),
 		testutil.WithMaxUnavailable(intstr.FromInt32(2)),
-		testutil.WithRebootPolicy(bootcv1alpha1.RebootPolicyAllowSoftReboot),
+		testutil.WithRebootPolicy(bootcv1alpha2.RebootPolicyAllowSoftReboot),
 	)
 	g.Expect(k8sClient.Create(ctx, pool)).To(Succeed())
 	t.Cleanup(func() {
@@ -262,45 +262,45 @@ func TestSoftRebootBlockKeepsSlottedNodes(t *testing.T) {
 
 	for _, name := range []string{"slotted-a", "slotted-b"} {
 		g.Eventually(func() error {
-			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha1.BootcNode{})
+			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha2.BootcNode{})
 		}).Should(Succeed())
 	}
 
 	// a supports soft reboot and gets its slot while the pool is healthy.
 	simulateDaemonFeatures(g, ctx, "slotted-a", true, featDownloadOnly, featSoftReboot)
-	simulateDaemonStatus(g, ctx, "slotted-a", testDigestA, bootcv1alpha1.NodeReasonStaged)
-	g.Eventually(func() (*bootcv1alpha1.BootcNode, error) {
-		var bn bootcv1alpha1.BootcNode
+	simulateDaemonStatus(g, ctx, "slotted-a", testDigestA, bootcv1alpha2.NodeReasonStaged)
+	g.Eventually(func() (*bootcv1alpha2.BootcNode, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "slotted-a"}, &bn)
 		return &bn, err
 	}).Should(And(
 		HaveField("Annotations", HaveKey(constants.AnnotationInRebootSlot)),
-		HaveField("Spec.DesiredImageState", Equal(bootcv1alpha1.DesiredImageStateBooted)),
+		HaveField("Spec.DesiredImageState", Equal(bootcv1alpha2.DesiredImageStateBooted)),
 	))
 
 	// b cannot soft reboot: the pool degrades and b gets no slot, but a keeps
 	// its slot and its approval to reboot.
 	simulateDaemonFeatures(g, ctx, "slotted-b", true)
-	simulateDaemonStatus(g, ctx, "slotted-b", testDigestA, bootcv1alpha1.NodeReasonStaged)
+	simulateDaemonStatus(g, ctx, "slotted-b", testDigestA, bootcv1alpha2.NodeReasonStaged)
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: poolName}, &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
-		HaveField("Reason", bootcv1alpha1.PoolSoftRebootUnsupported),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
+		HaveField("Reason", bootcv1alpha2.PoolSoftRebootUnsupported),
 	)))
 
-	g.Consistently(func() (*bootcv1alpha1.BootcNode, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Consistently(func() (*bootcv1alpha2.BootcNode, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "slotted-b"}, &bn)
 		return &bn, err
 	}, time.Second).Should(HaveField("Annotations", Not(HaveKey(constants.AnnotationInRebootSlot))))
 
-	var a bootcv1alpha1.BootcNode
+	var a bootcv1alpha2.BootcNode
 	g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: "slotted-a"}, &a)).To(Succeed())
 	g.Expect(a.Annotations).To(HaveKey(constants.AnnotationInRebootSlot))
-	g.Expect(a.Spec.DesiredImageState).To(Equal(bootcv1alpha1.DesiredImageStateBooted))
+	g.Expect(a.Spec.DesiredImageState).To(Equal(bootcv1alpha2.DesiredImageStateBooted))
 }
 
 func TestSetPoolDegradedPrecedenceSoftRebootUnsupported(t *testing.T) {
@@ -312,39 +312,39 @@ func TestSetPoolDegradedPrecedenceSoftRebootUnsupported(t *testing.T) {
 	}{
 		{
 			name:  "outranks node degraded",
-			first: bootcv1alpha1.PoolNodeDegraded,
-			then:  bootcv1alpha1.PoolSoftRebootUnsupported,
-			want:  bootcv1alpha1.PoolSoftRebootUnsupported,
+			first: bootcv1alpha2.PoolNodeDegraded,
+			then:  bootcv1alpha2.PoolSoftRebootUnsupported,
+			want:  bootcv1alpha2.PoolSoftRebootUnsupported,
 		},
 		{
 			name:  "node degraded does not override it",
-			first: bootcv1alpha1.PoolSoftRebootUnsupported,
-			then:  bootcv1alpha1.PoolNodeDegraded,
-			want:  bootcv1alpha1.PoolSoftRebootUnsupported,
+			first: bootcv1alpha2.PoolSoftRebootUnsupported,
+			then:  bootcv1alpha2.PoolNodeDegraded,
+			want:  bootcv1alpha2.PoolSoftRebootUnsupported,
 		},
 		{
 			name:  "rollout halted outranks it",
-			first: bootcv1alpha1.PoolSoftRebootUnsupported,
-			then:  bootcv1alpha1.PoolRolloutHalted,
-			want:  bootcv1alpha1.PoolRolloutHalted,
+			first: bootcv1alpha2.PoolSoftRebootUnsupported,
+			then:  bootcv1alpha2.PoolRolloutHalted,
+			want:  bootcv1alpha2.PoolRolloutHalted,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			g := NewWithT(t)
-			pool := &bootcv1alpha1.BootcNodePool{}
+			pool := &bootcv1alpha2.BootcNodePool{}
 			setPoolDegraded(pool, tt.first, "first")
 			setPoolDegraded(pool, tt.then, "then")
 			g.Expect(pool.Status.Conditions).To(ContainElement(And(
-				HaveField("Type", bootcv1alpha1.PoolDegraded),
+				HaveField("Type", bootcv1alpha2.PoolDegraded),
 				HaveField("Reason", tt.want),
 			)))
 
-			clearPoolDegradedReason(pool, bootcv1alpha1.PoolSoftRebootUnsupported)
-			if tt.want == bootcv1alpha1.PoolSoftRebootUnsupported {
+			clearPoolDegradedReason(pool, bootcv1alpha2.PoolSoftRebootUnsupported)
+			if tt.want == bootcv1alpha2.PoolSoftRebootUnsupported {
 				g.Expect(pool.Status.Conditions).To(ContainElement(And(
-					HaveField("Type", bootcv1alpha1.PoolDegraded),
+					HaveField("Type", bootcv1alpha2.PoolDegraded),
 					HaveField("Status", metav1.ConditionFalse),
 				)))
 			}

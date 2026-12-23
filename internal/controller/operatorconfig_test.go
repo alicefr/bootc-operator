@@ -20,7 +20,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	sigsyaml "sigs.k8s.io/yaml"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	operatorconfig "github.com/bootc-dev/bootc-operator/internal/config"
 )
 
@@ -48,14 +48,14 @@ func TestBootcOperatorConfigDefaults(t *testing.T) {
 			t.Cleanup(
 				func() { g.Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, object))).To(Succeed()) },
 			)
-			var got bootcv1alpha1.BootcOperatorConfig
+			var got bootcv1alpha2.BootcOperatorConfig
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(object), &got)).To(Succeed())
-			g.Expect(got.Spec).To(Equal(bootcv1alpha1.BootcOperatorConfigSpec{
-				Controller: &bootcv1alpha1.OperatorControllerConfig{
+			g.Expect(got.Spec).To(Equal(bootcv1alpha2.BootcOperatorConfigSpec{
+				Controller: &bootcv1alpha2.OperatorControllerConfig{
 					AllowInsecureRegistry:      tc.wantInsecure,
 					TagResolutionPeriodSeconds: tc.wantTag,
 				},
-				Daemon: &bootcv1alpha1.OperatorDaemonConfig{
+				Daemon: &bootcv1alpha2.OperatorDaemonConfig{
 					StatusPollPeriodSeconds: tc.wantPoll,
 				},
 			}))
@@ -65,21 +65,21 @@ func TestBootcOperatorConfigDefaults(t *testing.T) {
 
 func TestBootcOperatorConfigReleaseExample(t *testing.T) {
 	g := NewWithT(t)
-	data, err := os.ReadFile("../../config/samples/bootc_v1alpha1_bootcoperatorconfig.yaml")
+	data, err := os.ReadFile("../../config/samples/bootc_v1alpha2_bootcoperatorconfig.yaml")
 	g.Expect(err).NotTo(HaveOccurred())
 
-	var example bootcv1alpha1.BootcOperatorConfig
+	var example bootcv1alpha2.BootcOperatorConfig
 	g.Expect(sigsyaml.UnmarshalStrict(data, &example)).To(Succeed())
-	g.Expect(example.APIVersion).To(Equal(bootcv1alpha1.GroupVersion.String()))
+	g.Expect(example.APIVersion).To(Equal(bootcv1alpha2.GroupVersion.String()))
 	g.Expect(example.Kind).To(Equal("BootcOperatorConfig"))
 	g.Expect(example.Name).To(Equal("cluster"))
-	g.Expect(example.Spec).To(Equal(bootcv1alpha1.BootcOperatorConfigSpec{
-		Controller: &bootcv1alpha1.OperatorControllerConfig{
+	g.Expect(example.Spec).To(Equal(bootcv1alpha2.BootcOperatorConfigSpec{
+		Controller: &bootcv1alpha2.OperatorControllerConfig{
 			AllowInsecureRegistry:      ptr.To(false),
-			TagResolutionPeriodSeconds: ptr.To(bootcv1alpha1.DefaultTagResolutionPeriodSeconds),
+			TagResolutionPeriodSeconds: ptr.To(bootcv1alpha2.DefaultTagResolutionPeriodSeconds),
 		},
-		Daemon: &bootcv1alpha1.OperatorDaemonConfig{
-			StatusPollPeriodSeconds: ptr.To(bootcv1alpha1.DefaultStatusPollPeriodSeconds),
+		Daemon: &bootcv1alpha2.OperatorDaemonConfig{
+			StatusPollPeriodSeconds: ptr.To(bootcv1alpha2.DefaultStatusPollPeriodSeconds),
 		},
 	}))
 	g.Expect(k8sClient.Create(context.Background(), &example,
@@ -135,15 +135,15 @@ func TestBootcOperatorConfigRoundTrip(t *testing.T) {
 	loaded, err := operatorconfig.Load(ctx, testEnv.Config, k8sClient.Scheme())
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(loaded).To(BeNil(), "an absent instance permits startup defaults")
-	config := &bootcv1alpha1.BootcOperatorConfig{
+	config := &bootcv1alpha2.BootcOperatorConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "custom-config"},
-		Spec: bootcv1alpha1.BootcOperatorConfigSpec{
-			Controller: &bootcv1alpha1.OperatorControllerConfig{
+		Spec: bootcv1alpha2.BootcOperatorConfigSpec{
+			Controller: &bootcv1alpha2.OperatorControllerConfig{
 				AllowInsecureRegistry:      ptr.To(true),
 				TagResolutionPeriodSeconds: ptr.To(int32(10)),
 				PullSecretNamespaces:       []string{"team-a", strings.Repeat("a", 63)},
 			},
-			Daemon: &bootcv1alpha1.OperatorDaemonConfig{
+			Daemon: &bootcv1alpha2.OperatorDaemonConfig{
 				StatusPollPeriodSeconds: ptr.To(int32(17)),
 			},
 		},
@@ -186,10 +186,10 @@ func TestBootcOperatorConfigRoundTrip(t *testing.T) {
 func TestBootcOperatorConfigEmptyNamespaces(t *testing.T) {
 	g := NewWithT(t)
 	ctx := context.Background()
-	cfg := &bootcv1alpha1.BootcOperatorConfig{
+	cfg := &bootcv1alpha2.BootcOperatorConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "cluster"},
-		Spec: bootcv1alpha1.BootcOperatorConfigSpec{
-			Controller: &bootcv1alpha1.OperatorControllerConfig{
+		Spec: bootcv1alpha2.BootcOperatorConfigSpec{
+			Controller: &bootcv1alpha2.OperatorControllerConfig{
 				PullSecretNamespaces:       []string{},
 				TagResolutionPeriodSeconds: ptr.To(int32(300)),
 			},
@@ -264,7 +264,7 @@ func TestBootcOperatorConfigMissingCRD(t *testing.T) {
 func operatorConfigObject(t *testing.T, name, spec string) *unstructured.Unstructured {
 	t.Helper()
 	object := &unstructured.Unstructured{Object: map[string]any{
-		"apiVersion": bootcv1alpha1.GroupVersion.String(),
+		"apiVersion": bootcv1alpha2.GroupVersion.String(),
 		"kind":       "BootcOperatorConfig",
 		"metadata":   map[string]any{"name": name},
 	}}

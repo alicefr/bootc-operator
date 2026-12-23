@@ -213,11 +213,11 @@ release-manifest: kustomize yq ## Build install manifest and optional configurat
 		"$(YQ)" '(select(.kind == "Deployment") | .spec.template.spec.containers[] | select(.name == "manager")).image = "$(IMG)"' | \
 		"$(YQ)" '(select(.kind == "DaemonSet") | .spec.template.spec.containers[] | select(.name == "daemon")).image = "$(IMG)"' \
 		> install.yaml
-	cp config/samples/bootc_v1alpha1_bootcoperatorconfig.yaml operator-config.yaml
+	cp config/samples/bootc_v1alpha2_bootcoperatorconfig.yaml operator-config.yaml
 
 .PHONY: verify-release-manifest
 verify-release-manifest: release-manifest ## Check the generated release assets.
-	@cmp -s config/samples/bootc_v1alpha1_bootcoperatorconfig.yaml operator-config.yaml || \
+	@cmp -s config/samples/bootc_v1alpha2_bootcoperatorconfig.yaml operator-config.yaml || \
 		{ echo "operator-config.yaml differs from the validated example"; exit 1; }
 	@test "$$("$(YQ)" ea '[.] | map(select(.kind == "CustomResourceDefinition" and .metadata.name == "bootcoperatorconfigs.node.bootc.dev")) | length' install.yaml)" -eq 1 || \
 		{ echo "install.yaml must contain the BootcOperatorConfig CRD exactly once"; exit 1; }

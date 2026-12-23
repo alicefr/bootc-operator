@@ -14,7 +14,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/test/e2e/e2eutil"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -52,7 +52,7 @@ func TestExternalBootcStatusChange(t *testing.T) {
 		HaveField("Staged", BeNil()),
 	)
 
-	var before bootcv1alpha1.BootcNode
+	var before bootcv1alpha2.BootcNode
 	g.Expect(env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &before)).To(Succeed())
 	pods, err := testutil.DaemonPodsOnNode(ctx, env.Client, nodeName)()
 	g.Expect(err).NotTo(HaveOccurred())
@@ -121,7 +121,7 @@ func TestExternalBootcStatusChange(t *testing.T) {
 	g.Expect(time.Since(workerCreationStart)).To(BeNumerically("<", fallbackPollInterval),
 		"status must be observed before the first possible fallback poll")
 
-	var after bootcv1alpha1.BootcNode
+	var after bootcv1alpha2.BootcNode
 	g.Expect(env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &after)).To(Succeed())
 	g.Expect(after.UID).To(Equal(before.UID))
 	g.Expect(after.Generation).

@@ -24,7 +24,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 	"sigs.k8s.io/controller-runtime/pkg/source"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
 // PullSecretAggregator maintains the aggregated pull secret mounted into the
@@ -59,7 +59,7 @@ func (r *PullSecretAggregator) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		Named("pullsecretaggregator").
 		WatchesRawSource(source.Channel(startup, handler.EnqueueRequestsFromMapFunc(enqueueAll))).
-		Watches(&bootcv1alpha1.BootcNodePool{}, handler.EnqueueRequestsFromMapFunc(enqueueAll),
+		Watches(&bootcv1alpha2.BootcNodePool{}, handler.EnqueueRequestsFromMapFunc(enqueueAll),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.mapSecret)).
 		Complete(r)
@@ -82,7 +82,7 @@ func (r *PullSecretAggregator) mapSecret(
 		return request
 	}
 
-	var pools bootcv1alpha1.BootcNodePoolList
+	var pools bootcv1alpha2.BootcNodePoolList
 	if err := r.List(ctx, &pools, client.MatchingFields{
 		PoolRefIndex: PoolRefIndexValue(obj.GetNamespace(), obj.GetName()),
 	}); err != nil {
@@ -157,7 +157,7 @@ func requeueIfStale(ctx context.Context, err error) (ctrl.Result, error) {
 // the pool reconciler reports as SecretError (namespace not allowed, name
 // too long, secret missing or without valid credentials) are skipped.
 func (r *PullSecretAggregator) desiredData(ctx context.Context) (map[string][]byte, error) {
-	var pools bootcv1alpha1.BootcNodePoolList
+	var pools bootcv1alpha2.BootcNodePoolList
 	if err := r.List(ctx, &pools); err != nil {
 		return nil, fmt.Errorf("listing BootcNodePools: %w", err)
 	}

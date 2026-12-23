@@ -17,7 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
 
@@ -65,7 +65,7 @@ func TestSimpleRollout(t *testing.T) {
 	for _, name := range nodeNames {
 		name := name
 		g.Eventually(func() error {
-			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha1.BootcNode{})
+			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha2.BootcNode{})
 		}).Should(Succeed())
 	}
 
@@ -73,7 +73,7 @@ func TestSimpleRollout(t *testing.T) {
 	// for the new one. This is the state where nodes have staged the
 	// target image and are waiting for a reboot slot.
 	for _, name := range nodeNames {
-		simulateDaemonStatus(g, ctx, name, testDigestA, bootcv1alpha1.NodeReasonStaged)
+		simulateDaemonStatus(g, ctx, name, testDigestA, bootcv1alpha2.NodeReasonStaged)
 	}
 
 	// Verify the sequential rollout: with maxUnavailable: 1 and
@@ -83,8 +83,8 @@ func TestSimpleRollout(t *testing.T) {
 		// Wait for this node to receive its reboot slot: cordoned,
 		// annotated, desiredImageState set to Booted (drain completes
 		// instantly in envtest since there are no pods).
-		g.Eventually(func() (*bootcv1alpha1.BootcNode, error) {
-			var bn bootcv1alpha1.BootcNode
+		g.Eventually(func() (*bootcv1alpha2.BootcNode, error) {
+			var bn bootcv1alpha2.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return &bn, err
 		}).Should(And(
@@ -92,7 +92,7 @@ func TestSimpleRollout(t *testing.T) {
 				HaveKey(constants.AnnotationInRebootSlot),
 				HaveKey(constants.AnnotationWasCordoned),
 			)),
-			HaveField("Spec.DesiredImageState", Equal(bootcv1alpha1.DesiredImageStateBooted)),
+			HaveField("Spec.DesiredImageState", Equal(bootcv1alpha2.DesiredImageStateBooted)),
 		), "node %s reboot slot", name)
 
 		g.Eventually(func() (bool, error) {
@@ -108,21 +108,21 @@ func TestSimpleRollout(t *testing.T) {
 			g.Expect(node.Spec.Unschedulable).To(BeFalse(),
 				"node %s should not be cordoned", other)
 
-			var bn bootcv1alpha1.BootcNode
+			var bn bootcv1alpha2.BootcNode
 			g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: other}, &bn)).To(Succeed())
-			g.Expect(bn.Spec.DesiredImageState).To(Equal(bootcv1alpha1.DesiredImageStateStaged),
+			g.Expect(bn.Spec.DesiredImageState).To(Equal(bootcv1alpha2.DesiredImageStateStaged),
 				"node %s should still have desiredImageState Staged", other)
 		}
 
 		// Simulate the daemon reporting a successful reboot and the
 		// node becoming Ready.
-		simulateDaemonStatus(g, ctx, name, testDigestB, bootcv1alpha1.NodeReasonIdle)
+		simulateDaemonStatus(g, ctx, name, testDigestB, bootcv1alpha2.NodeReasonIdle)
 		setNodeReady(g, ctx, name)
 
 		// Verify the reboot slot is freed: annotations removed and
 		// node uncordoned.
 		g.Eventually(func() (map[string]string, error) {
-			var bn bootcv1alpha1.BootcNode
+			var bn bootcv1alpha2.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return bn.Annotations, err
 		}).Should(And(
@@ -174,30 +174,30 @@ func TestDegradedNodeSetsPoolCondition(t *testing.T) {
 	for _, name := range nodeNames {
 		name := name
 		g.Eventually(func() error {
-			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha1.BootcNode{})
+			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha2.BootcNode{})
 		}).Should(Succeed())
 	}
 
 	// Simulate w1 as degraded (staging failed) and w2 as staged.
 	simulateDaemonDegraded(g, ctx, "degraded-w1", testDigestA)
-	simulateDaemonStatus(g, ctx, "degraded-w2", testDigestA, bootcv1alpha1.NodeReasonStaged)
+	simulateDaemonStatus(g, ctx, "degraded-w2", testDigestA, bootcv1alpha2.NodeReasonStaged)
 
 	// Verify pool is Degraded/NodeDegraded mentioning w1.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: poolName}, &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolNodeDegraded),
+		HaveField("Reason", bootcv1alpha2.PoolNodeDegraded),
 		HaveField("Message", ContainSubstring("degraded-w1")),
 	)))
 
 	// Verify rollout continues on the non-degraded node: w2 should get
 	// a reboot slot despite w1 being degraded.
 	g.Eventually(func() (map[string]string, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "degraded-w2"}, &bn)
 		return bn.Annotations, err
 	}).Should(HaveKey(constants.AnnotationInRebootSlot), "non-degraded node should get a reboot slot")
@@ -235,28 +235,28 @@ func TestRebootTimeoutMarksNodeDegraded(t *testing.T) {
 	})
 
 	g.Eventually(func() error {
-		return k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bootcv1alpha1.BootcNode{})
+		return k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bootcv1alpha2.BootcNode{})
 	}).Should(Succeed())
 
 	// Simulate the daemon issuing a reboot: node still booted on the old
 	// digest, Idle=False/Rebooting. The node never comes back.
-	simulateDaemonStatus(g, ctx, nodeName, testDigestA, bootcv1alpha1.NodeReasonRebooting)
+	simulateDaemonStatus(g, ctx, nodeName, testDigestA, bootcv1alpha2.NodeReasonRebooting)
 
 	// After the reboot timeout elapses, the pool should mark the node
 	// degraded and reflect it in degradedCount.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: poolName}, &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolNodeDegraded),
+		HaveField("Reason", bootcv1alpha2.PoolNodeDegraded),
 		HaveField("Message", ContainSubstring(nodeName)),
 	)))
 
 	g.Eventually(func() (int32, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: poolName}, &p)
 		return p.Status.DegradedCount, err
 	}).Should(Equal(int32(1)))
@@ -298,19 +298,19 @@ func TestRebootTimeoutHaltsRollout(t *testing.T) {
 	for _, name := range nodeNames {
 		name := name
 		g.Eventually(func() error {
-			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha1.BootcNode{})
+			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha2.BootcNode{})
 		}).Should(Succeed())
 	}
 
 	// Drive both nodes to Staged so they acquire reboot slots (drain
 	// completes instantly in envtest since there are no pods).
 	for _, name := range nodeNames {
-		simulateDaemonStatus(g, ctx, name, testDigestA, bootcv1alpha1.NodeReasonStaged)
+		simulateDaemonStatus(g, ctx, name, testDigestA, bootcv1alpha2.NodeReasonStaged)
 	}
 	for _, name := range nodeNames {
 		name := name
 		g.Eventually(func() (map[string]string, error) {
-			var bn bootcv1alpha1.BootcNode
+			var bn bootcv1alpha2.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return bn.Annotations, err
 		}).Should(HaveKey(constants.AnnotationInRebootSlot), "node %s should get a slot", name)
@@ -319,18 +319,18 @@ func TestRebootTimeoutHaltsRollout(t *testing.T) {
 	// Both nodes reboot but never come back: still on the old digest,
 	// Idle=False/Rebooting, holding their slots.
 	for _, name := range nodeNames {
-		simulateDaemonStatus(g, ctx, name, testDigestA, bootcv1alpha1.NodeReasonRebooting)
+		simulateDaemonStatus(g, ctx, name, testDigestA, bootcv1alpha2.NodeReasonRebooting)
 	}
 
 	// After the timeout, both count as unhealthy-in-slot → halt.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: poolName}, &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolRolloutHalted),
+		HaveField("Reason", bootcv1alpha2.PoolRolloutHalted),
 		HaveField("Message", ContainSubstring("RebootTimeout")),
 	)))
 }
@@ -372,31 +372,31 @@ func TestUnhealthyNodesHaltRollout(t *testing.T) {
 	for _, name := range nodeNames {
 		name := name
 		g.Eventually(func() error {
-			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha1.BootcNode{})
+			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha2.BootcNode{})
 		}).Should(Succeed())
 	}
 
 	// Simulate all 4 nodes as Staged (booted old image, staged new one).
 	for _, name := range nodeNames {
-		simulateDaemonStatus(g, ctx, name, testDigestA, bootcv1alpha1.NodeReasonStaged)
+		simulateDaemonStatus(g, ctx, name, testDigestA, bootcv1alpha2.NodeReasonStaged)
 	}
 
 	// With maxUnavailable: 3, the first 3 nodes (alphabetical) should get
 	// reboot slots. Wait for w1, w2, w3 to get slots.
 	for _, name := range nodeNames[:3] {
 		name := name
-		g.Eventually(func() (*bootcv1alpha1.BootcNode, error) {
-			var bn bootcv1alpha1.BootcNode
+		g.Eventually(func() (*bootcv1alpha2.BootcNode, error) {
+			var bn bootcv1alpha2.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return &bn, err
 		}).Should(And(
 			HaveField("Annotations", HaveKey(constants.AnnotationInRebootSlot)),
-			HaveField("Spec.DesiredImageState", Equal(bootcv1alpha1.DesiredImageStateBooted)),
+			HaveField("Spec.DesiredImageState", Equal(bootcv1alpha2.DesiredImageStateBooted)),
 		), "node %s reboot slot", name)
 	}
 
 	// w4 should not have a slot (all 3 slots are occupied).
-	var bn4 bootcv1alpha1.BootcNode
+	var bn4 bootcv1alpha2.BootcNode
 	g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: "halt-w4"}, &bn4)).To(Succeed())
 	g.Expect(bn4.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot),
 		"w4 should not have a slot yet")
@@ -406,22 +406,22 @@ func TestUnhealthyNodesHaltRollout(t *testing.T) {
 	setNodeReady(g, ctx, "halt-w1")
 
 	// Simulate w2 as upToDate but not Ready (booted target, node not Ready).
-	simulateDaemonStatus(g, ctx, "halt-w2", testDigestB, bootcv1alpha1.NodeReasonIdle)
+	simulateDaemonStatus(g, ctx, "halt-w2", testDigestB, bootcv1alpha2.NodeReasonIdle)
 	// Note: we do NOT call setNodeReady for w2, so it stays not Ready.
 
 	// Simulate w3 as having successfully completed (booted target, Idle, Ready).
-	simulateDaemonStatus(g, ctx, "halt-w3", testDigestB, bootcv1alpha1.NodeReasonIdle)
+	simulateDaemonStatus(g, ctx, "halt-w3", testDigestB, bootcv1alpha2.NodeReasonIdle)
 	setNodeReady(g, ctx, "halt-w3")
 
 	// Wait for pool to be Degraded/RolloutHalted.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: poolName}, &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolRolloutHalted),
+		HaveField("Reason", bootcv1alpha2.PoolRolloutHalted),
 		HaveField("Message", ContainSubstring("halt-w1")),
 		HaveField("Message", ContainSubstring("halt-w2")),
 	)))
@@ -429,19 +429,19 @@ func TestUnhealthyNodesHaltRollout(t *testing.T) {
 	// w3's slot should be freed (it's healthy and Ready), but w4 should
 	// still not get a slot because the rollout is halted.
 	g.Eventually(func() (map[string]string, error) {
-		var bn3 bootcv1alpha1.BootcNode
+		var bn3 bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "halt-w3"}, &bn3)
 		return bn3.Annotations, err
 	}).ShouldNot(HaveKey(constants.AnnotationInRebootSlot), "w3 slot should be freed")
 
 	g.Consistently(func() (map[string]string, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "halt-w4"}, &bn)
 		return bn.Annotations, err
 	}, "2s", pollInterval).ShouldNot(HaveKey(constants.AnnotationInRebootSlot), "w4 should not get a slot while rollout is halted")
 
 	// Fix w1: clear degraded, report as booted on target and Idle.
-	simulateDaemonStatus(g, ctx, "halt-w1", testDigestB, bootcv1alpha1.NodeReasonIdle)
+	simulateDaemonStatus(g, ctx, "halt-w1", testDigestB, bootcv1alpha2.NodeReasonIdle)
 	setNodeReady(g, ctx, "halt-w1")
 
 	// Fix w2: set node Ready.
@@ -449,20 +449,20 @@ func TestUnhealthyNodesHaltRollout(t *testing.T) {
 
 	// Rollout should resume: w4 should now get a slot.
 	g.Eventually(func() (map[string]string, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "halt-w4"}, &bn)
 		return bn.Annotations, err
 	}).Should(HaveKey(constants.AnnotationInRebootSlot), "w4 should get a slot after rollout resumes")
 
 	// Pool should no longer be Degraded/RolloutHalted.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: poolName}, &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.PoolHealthy),
+		HaveField("Reason", bootcv1alpha2.PoolHealthy),
 	)))
 }
 
@@ -474,30 +474,30 @@ func simulateDaemonStatus(
 	nodeName, bootedDigest, idleReason string,
 ) {
 	g.Expect(retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		if err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bn); err != nil {
 			return err
 		}
 
-		bn.Status.Booted = &bootcv1alpha1.ImageInfo{
+		bn.Status.Booted = &bootcv1alpha2.ImageInfo{
 			Image:       "quay.io/example/myos@" + bootedDigest,
 			ImageDigest: bootedDigest,
 		}
 
 		idleStatus := metav1.ConditionFalse
-		if idleReason == bootcv1alpha1.NodeReasonIdle {
+		if idleReason == bootcv1alpha2.NodeReasonIdle {
 			idleStatus = metav1.ConditionTrue
 		}
 		apimeta.SetStatusCondition(&bn.Status.Conditions, metav1.Condition{
-			Type:   bootcv1alpha1.NodeIdle,
+			Type:   bootcv1alpha2.NodeIdle,
 			Status: idleStatus,
 			Reason: idleReason,
 		})
 		// Clear Degraded when simulating a healthy status.
 		apimeta.SetStatusCondition(&bn.Status.Conditions, metav1.Condition{
-			Type:   bootcv1alpha1.NodeDegraded,
+			Type:   bootcv1alpha2.NodeDegraded,
 			Status: metav1.ConditionFalse,
-			Reason: bootcv1alpha1.NodeReasonHealthy,
+			Reason: bootcv1alpha2.NodeReasonHealthy,
 		})
 
 		return k8sClient.Status().Update(ctx, &bn)
@@ -508,24 +508,24 @@ func simulateDaemonStatus(
 // reported the given booted digest with Degraded=True (e.g. staging failed).
 func simulateDaemonDegraded(g Gomega, ctx context.Context, nodeName, bootedDigest string) {
 	g.Expect(retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		if err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bn); err != nil {
 			return err
 		}
 
-		bn.Status.Booted = &bootcv1alpha1.ImageInfo{
+		bn.Status.Booted = &bootcv1alpha2.ImageInfo{
 			Image:       "quay.io/example/myos@" + bootedDigest,
 			ImageDigest: bootedDigest,
 		}
 		apimeta.SetStatusCondition(&bn.Status.Conditions, metav1.Condition{
-			Type:   bootcv1alpha1.NodeIdle,
+			Type:   bootcv1alpha2.NodeIdle,
 			Status: metav1.ConditionFalse,
-			Reason: bootcv1alpha1.NodeReasonStaging,
+			Reason: bootcv1alpha2.NodeReasonStaging,
 		})
 		apimeta.SetStatusCondition(&bn.Status.Conditions, metav1.Condition{
-			Type:    bootcv1alpha1.NodeDegraded,
+			Type:    bootcv1alpha2.NodeDegraded,
 			Status:  metav1.ConditionTrue,
-			Reason:  bootcv1alpha1.NodeReasonError,
+			Reason:  bootcv1alpha2.NodeReasonError,
 			Message: "simulated staging failure",
 		})
 
@@ -642,16 +642,16 @@ func TestNodeLeavesPoolCancelsDrain(t *testing.T) {
 
 	// Wait for BootcNode to be created.
 	g.Eventually(func() error {
-		return k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bootcv1alpha1.BootcNode{})
+		return k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bootcv1alpha2.BootcNode{})
 	}).Should(Succeed())
 
 	// Simulate daemon: node has staged the new image.
-	simulateDaemonStatus(g, ctx, nodeName, testDigestA, bootcv1alpha1.NodeReasonStaged)
+	simulateDaemonStatus(g, ctx, nodeName, testDigestA, bootcv1alpha2.NodeReasonStaged)
 
 	// Wait for the node to get its reboot slot and be cordoned. The drain
 	// will be stuck because of the PDB.
 	g.Eventually(func() (map[string]string, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Annotations, err
 	}).Should(HaveKey(constants.AnnotationInRebootSlot))
@@ -663,9 +663,9 @@ func TestNodeLeavesPoolCancelsDrain(t *testing.T) {
 	}).Should(BeTrue())
 
 	// Verify desiredImageState is still Staged (drain hasn't completed).
-	var bn bootcv1alpha1.BootcNode
+	var bn bootcv1alpha2.BootcNode
 	g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)).To(Succeed())
-	g.Expect(bn.Spec.DesiredImageState).To(Equal(bootcv1alpha1.DesiredImageStateStaged),
+	g.Expect(bn.Spec.DesiredImageState).To(Equal(bootcv1alpha2.DesiredImageStateStaged),
 		"desiredImageState should still be Staged while drain is blocked")
 
 	// Remove the worker label so the node no longer matches the pool.
@@ -677,7 +677,7 @@ func TestNodeLeavesPoolCancelsDrain(t *testing.T) {
 
 	// Verify cleanup: BootcNode should be deleted.
 	g.Eventually(func() error {
-		return k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bootcv1alpha1.BootcNode{})
+		return k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bootcv1alpha2.BootcNode{})
 	}).Should(MatchError(apierrors.IsNotFound, "IsNotFound"))
 
 	// Node should be uncordoned and managed label removed.

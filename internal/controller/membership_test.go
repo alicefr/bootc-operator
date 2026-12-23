@@ -14,7 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
 
@@ -44,30 +44,30 @@ func TestInvalidImageRefDegradedCondition(t *testing.T) {
 
 	// Wait for pool to be marked Degraded/InvalidSpec.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolInvalidSpec),
+		HaveField("Reason", bootcv1alpha2.PoolInvalidSpec),
 	)))
 
 	// Fix the image ref to a valid digest ref.
-	var freshPool bootcv1alpha1.BootcNodePool
+	var freshPool bootcv1alpha2.BootcNodePool
 	g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: pool.Name}, &freshPool)).To(Succeed())
 	freshPool.Spec.Image.Ref = testImageDigestRefA
 	g.Expect(k8sClient.Update(ctx, &freshPool)).To(Succeed())
 
 	// Wait for pool to recover: Degraded=False/Healthy.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.PoolHealthy),
+		HaveField("Reason", bootcv1alpha2.PoolHealthy),
 	)))
 }
 
@@ -105,20 +105,20 @@ func TestMembershipCreatesBootcNodes(t *testing.T) {
 
 		// Check ownerReference.
 		g.Eventually(func() (*metav1.OwnerReference, error) {
-			var bn bootcv1alpha1.BootcNode
+			var bn bootcv1alpha2.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return metav1.GetControllerOf(&bn), err
 		}).Should(And(Not(BeNil()), HaveField("Name", pool.Name)),
 			"BootcNode %s owner", name)
 
 		// Check desiredImage and desiredImageState.
-		g.Eventually(func() (bootcv1alpha1.BootcNodeSpec, error) {
-			var bn bootcv1alpha1.BootcNode
+		g.Eventually(func() (bootcv1alpha2.BootcNodeSpec, error) {
+			var bn bootcv1alpha2.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bn)
 			return bn.Spec, err
 		}).Should(And(
 			HaveField("DesiredImage", testImageDigestRefA),
-			HaveField("DesiredImageState", bootcv1alpha1.DesiredImageStateStaged),
+			HaveField("DesiredImageState", bootcv1alpha2.DesiredImageStateStaged),
 		), "BootcNode %s spec", name)
 	}
 
@@ -144,7 +144,7 @@ func TestMembershipCreatesBootcNodes(t *testing.T) {
 		return k8sClient.Get(
 			ctx,
 			client.ObjectKey{Name: "mem-worker-1"},
-			&bootcv1alpha1.BootcNode{},
+			&bootcv1alpha2.BootcNode{},
 		)
 	}).Should(MatchError(apierrors.IsNotFound, "IsNotFound"))
 
@@ -162,7 +162,7 @@ func TestMembershipCreatesBootcNodes(t *testing.T) {
 		return k8sClient.Get(
 			ctx,
 			client.ObjectKey{Name: "mem-worker-2"},
-			&bootcv1alpha1.BootcNode{},
+			&bootcv1alpha2.BootcNode{},
 		)
 	}).Should(MatchError(apierrors.IsNotFound, "IsNotFound"))
 }
@@ -190,7 +190,7 @@ func TestMembershipSyncsDesiredImage(t *testing.T) {
 
 	// Wait for BootcNode to be created and verify image A.
 	g.Eventually(func() (string, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(node), &bn)
 		return bn.Spec.DesiredImage, err
 	}).Should(Equal(testImageDigestRefA))
@@ -209,19 +209,19 @@ func TestMembershipSyncsDesiredImage(t *testing.T) {
 	}).Should(HaveKey(constants.LabelManaged))
 
 	// Update pool image to B.
-	var freshPool bootcv1alpha1.BootcNodePool
+	var freshPool bootcv1alpha2.BootcNodePool
 	g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &freshPool)).To(Succeed())
 	freshPool.Spec.Image.Ref = testImageDigestRefB
 	g.Expect(k8sClient.Update(ctx, &freshPool)).To(Succeed())
 
 	// Wait for BootcNode to be updated with image B.
-	g.Eventually(func() (bootcv1alpha1.BootcNodeSpec, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.BootcNodeSpec, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(node), &bn)
 		return bn.Spec, err
 	}).Should(And(
 		HaveField("DesiredImage", testImageDigestRefB),
-		HaveField("DesiredImageState", bootcv1alpha1.DesiredImageStateStaged),
+		HaveField("DesiredImageState", bootcv1alpha2.DesiredImageStateStaged),
 	))
 }
 
@@ -239,7 +239,7 @@ func TestMembershipSyncsRebootPolicy(t *testing.T) {
 
 	pool := testutil.NewPool("mem-reboot-pool", testImageDigestRefA,
 		testutil.WithWorkerSelector(),
-		testutil.WithRebootPolicy(bootcv1alpha1.RebootPolicyAllowSoftReboot),
+		testutil.WithRebootPolicy(bootcv1alpha2.RebootPolicyAllowSoftReboot),
 	)
 	g.Expect(k8sClient.Create(ctx, pool)).To(Succeed())
 	t.Cleanup(func() {
@@ -247,26 +247,26 @@ func TestMembershipSyncsRebootPolicy(t *testing.T) {
 	})
 
 	// Wait for BootcNode to be created with AllowSoftReboot.
-	g.Eventually(func() (bootcv1alpha1.RebootPolicy, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.RebootPolicy, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(node), &bn)
 		return bn.Spec.RebootPolicy, err
-	}).Should(Equal(bootcv1alpha1.RebootPolicyAllowSoftReboot))
+	}).Should(Equal(bootcv1alpha2.RebootPolicyAllowSoftReboot))
 
 	// Update pool to RebootOnly.
-	var freshPool bootcv1alpha1.BootcNodePool
+	var freshPool bootcv1alpha2.BootcNodePool
 	g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &freshPool)).To(Succeed())
-	freshPool.Spec.Disruption = &bootcv1alpha1.DisruptionSpec{
-		RebootPolicy: bootcv1alpha1.RebootPolicyRebootOnly,
+	freshPool.Spec.Disruption = &bootcv1alpha2.DisruptionSpec{
+		RebootPolicy: bootcv1alpha2.RebootPolicyRebootOnly,
 	}
 	g.Expect(k8sClient.Update(ctx, &freshPool)).To(Succeed())
 
 	// Wait for BootcNode to be updated to RebootOnly.
-	g.Eventually(func() (bootcv1alpha1.RebootPolicy, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.RebootPolicy, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(node), &bn)
 		return bn.Spec.RebootPolicy, err
-	}).Should(Equal(bootcv1alpha1.RebootPolicyRebootOnly))
+	}).Should(Equal(bootcv1alpha2.RebootPolicyRebootOnly))
 }
 
 // TestPoolDeletionRemovesManagedLabel verifies that when a BootcNodePool is
@@ -317,7 +317,7 @@ func TestPoolDeletionRemovesManagedLabel(t *testing.T) {
 	// Wait for BootcNodes to appear and managed labels to be applied on all nodes.
 	for _, node := range allNodes {
 		g.Eventually(func() error {
-			return k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &bootcv1alpha1.BootcNode{})
+			return k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &bootcv1alpha2.BootcNode{})
 		}).Should(Succeed(), "BootcNode %s should exist", node.Name)
 
 		g.Eventually(func() (map[string]string, error) {
@@ -342,7 +342,7 @@ func TestPoolDeletionRemovesManagedLabel(t *testing.T) {
 	// Worker BootcNodes should be deleted.
 	for _, node := range workerNodes {
 		g.Eventually(func() error {
-			return k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &bootcv1alpha1.BootcNode{})
+			return k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &bootcv1alpha2.BootcNode{})
 		}).Should(MatchError(apierrors.IsNotFound, "IsNotFound"), "BootcNode %s should be deleted", node.Name)
 	}
 
@@ -351,7 +351,7 @@ func TestPoolDeletionRemovesManagedLabel(t *testing.T) {
 		return k8sClient.Get(
 			ctx,
 			client.ObjectKeyFromObject(workerPool),
-			&bootcv1alpha1.BootcNodePool{},
+			&bootcv1alpha2.BootcNodePool{},
 		)
 	}).Should(MatchError(apierrors.IsNotFound, "IsNotFound"), "worker pool should be fully deleted")
 
@@ -365,7 +365,7 @@ func TestPoolDeletionRemovesManagedLabel(t *testing.T) {
 
 	// Control-plane BootcNodes must still exist.
 	for _, node := range controlPlaneNodes {
-		g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &bootcv1alpha1.BootcNode{})).
+		g.Expect(k8sClient.Get(ctx, client.ObjectKey{Name: node.Name}, &bootcv1alpha2.BootcNode{})).
 			To(Succeed(),
 				"BootcNode %s should still exist", node.Name)
 	}
@@ -407,7 +407,7 @@ func TestMembershipConflictDetection(t *testing.T) {
 	for _, name := range []string{node1.Name, node3.Name} {
 		name := name
 		g.Eventually(func() error {
-			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha1.BootcNode{})
+			return k8sClient.Get(ctx, client.ObjectKey{Name: name}, &bootcv1alpha2.BootcNode{})
 		}).Should(Succeed())
 	}
 
@@ -422,21 +422,21 @@ func TestMembershipConflictDetection(t *testing.T) {
 
 	// Wait for pool2 to be marked Degraded/NodeConflict.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool2), &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolNodeConflict),
+		HaveField("Reason", bootcv1alpha2.PoolNodeConflict),
 		HaveField("Message", ContainSubstring(pool1.Name)),
 	)))
 
 	// Verify pool1 is not degraded.
-	var p1 bootcv1alpha1.BootcNodePool
+	var p1 bootcv1alpha2.BootcNodePool
 	g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(pool1), &p1)).To(Succeed())
 	g.Expect(p1.Status.Conditions).NotTo(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
 	)), "pool1 should not be degraded")
 
@@ -451,7 +451,7 @@ func TestMembershipConflictDetection(t *testing.T) {
 	} {
 		tc := tc
 		g.Eventually(func() (*metav1.OwnerReference, error) {
-			var bn bootcv1alpha1.BootcNode
+			var bn bootcv1alpha2.BootcNode
 			err := k8sClient.Get(ctx, client.ObjectKey{Name: tc.nodeName}, &bn)
 			return metav1.GetControllerOf(&bn), err
 		}).Should(And(Not(BeNil()), HaveField("Name", tc.poolName)))
@@ -467,18 +467,18 @@ func TestMembershipConflictDetection(t *testing.T) {
 
 	// Verify pool2 recovers: Degraded condition should clear.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool2), &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.PoolHealthy),
+		HaveField("Reason", bootcv1alpha2.PoolHealthy),
 	)))
 
 	// Verify node3 is now owned by pool2.
 	g.Eventually(func() (*metav1.OwnerReference, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(node3), &bn)
 		return metav1.GetControllerOf(&bn), err
 	}).Should(And(

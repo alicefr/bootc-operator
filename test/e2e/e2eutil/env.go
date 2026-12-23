@@ -29,7 +29,7 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
 
@@ -242,7 +242,7 @@ func (e *Env) AddNode(t *testing.T, opts ...NodeOption) string {
 func (e *Env) NewPool(
 	suffix, imageRef string,
 	opts ...testutil.PoolOption,
-) *bootcv1alpha1.BootcNodePool {
+) *bootcv1alpha2.BootcNodePool {
 	defaults := []testutil.PoolOption{
 		testutil.WithLabel(LabelE2ETest, e.testID),
 		testutil.WithNodeSelector(e.TestLabels()),
@@ -462,7 +462,7 @@ func (e *Env) cleanup(t *testing.T) {
 	t.Logf("Removing pools with label %s=%s...", LabelE2ETest, e.testID)
 	if err := e.Client.DeleteAllOf(
 		ctx,
-		&bootcv1alpha1.BootcNodePool{},
+		&bootcv1alpha2.BootcNodePool{},
 		client.MatchingLabels(e.TestLabels()),
 	); err != nil {
 		t.Logf("WARNING: pool cleanup: %v", err)
@@ -534,7 +534,7 @@ func buildClient(t *testing.T, kubeconfigPath string) client.Client {
 	t.Helper()
 
 	registerSchemes.Do(func() {
-		if err := bootcv1alpha1.AddToScheme(scheme.Scheme); err != nil {
+		if err := bootcv1alpha2.AddToScheme(scheme.Scheme); err != nil {
 			t.Fatalf("adding bootc scheme: %v", err)
 		}
 		if err := apiextensionsv1.AddToScheme(scheme.Scheme); err != nil {

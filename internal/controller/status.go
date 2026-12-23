@@ -10,12 +10,12 @@ import (
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
 // syncPoolStatus populates the pool's status counts, digest tracking,
 // and UpToDate condition from the current rollout state.
-func syncPoolStatus(pool *bootcv1alpha1.BootcNodePool, rs *rolloutState) {
+func syncPoolStatus(pool *bootcv1alpha2.BootcNodePool, rs *rolloutState) {
 	if pool == nil || rs == nil {
 		return
 	}
@@ -47,35 +47,35 @@ func clampCount(n int) int32 {
 	return int32(n)
 }
 
-func syncUpToDateCondition(pool *bootcv1alpha1.BootcNodePool, rs *rolloutState) {
+func syncUpToDateCondition(pool *bootcv1alpha2.BootcNodePool, rs *rolloutState) {
 	if pool == nil || rs == nil {
 		return
 	}
 	switch {
 	case pool.Spec.Rollout != nil && pool.Spec.Rollout.Paused && pool.Status.NodeCount != pool.Status.UpdatedCount:
 		apimeta.SetStatusCondition(&pool.Status.Conditions, metav1.Condition{
-			Type:    bootcv1alpha1.PoolUpToDate,
+			Type:    bootcv1alpha2.PoolUpToDate,
 			Status:  metav1.ConditionFalse,
-			Reason:  bootcv1alpha1.PoolPaused,
+			Reason:  bootcv1alpha2.PoolPaused,
 			Message: rolloutBreakdown(pool, rs),
 		})
 	case pool.Status.NodeCount != pool.Status.UpdatedCount:
 		apimeta.SetStatusCondition(&pool.Status.Conditions, metav1.Condition{
-			Type:    bootcv1alpha1.PoolUpToDate,
+			Type:    bootcv1alpha2.PoolUpToDate,
 			Status:  metav1.ConditionFalse,
-			Reason:  bootcv1alpha1.PoolRolloutInProgress,
+			Reason:  bootcv1alpha2.PoolRolloutInProgress,
 			Message: rolloutBreakdown(pool, rs),
 		})
 	default:
 		apimeta.SetStatusCondition(&pool.Status.Conditions, metav1.Condition{
-			Type:   bootcv1alpha1.PoolUpToDate,
+			Type:   bootcv1alpha2.PoolUpToDate,
 			Status: metav1.ConditionTrue,
-			Reason: bootcv1alpha1.PoolAllUpdated,
+			Reason: bootcv1alpha2.PoolAllUpdated,
 		})
 	}
 }
 
-func rolloutBreakdown(pool *bootcv1alpha1.BootcNodePool, rs *rolloutState) string {
+func rolloutBreakdown(pool *bootcv1alpha2.BootcNodePool, rs *rolloutState) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d/%d updated", len(rs.upToDate), rs.nodeCount())
 

@@ -14,7 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/bootc"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 )
@@ -250,7 +250,7 @@ func (w *StatusWatcher) resolveWatchPath() string {
 
 func (w *StatusWatcher) sendEvent() {
 	ev := event.GenericEvent{
-		Object: &bootcv1alpha1.BootcNode{
+		Object: &bootcv1alpha2.BootcNode{
 			ObjectMeta: metav1.ObjectMeta{Name: w.NodeName},
 		},
 	}

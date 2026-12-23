@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
 
@@ -276,7 +276,7 @@ func TestRemoveBootcNodePreservesUnverifiedOsNotReadyTaint(t *testing.T) {
 	var finalNode corev1.Node
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalNode)).To(Succeed())
 	g.Expect(nodeHasOsNotReadyTaint(&finalNode)).To(BeTrue())
-	var finalBN bootcv1alpha1.BootcNode
+	var finalBN bootcv1alpha2.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).
 		To(MatchError(apierrors.IsNotFound, "IsNotFound"))
 }
@@ -310,7 +310,7 @@ func TestFreeRebootSlotClearsOsNotReadyOwnershipAnnotation(t *testing.T) {
 	g.Expect(nodeHasOsNotReadyTaint(&finalNode)).To(BeFalse(), "taint should be removed")
 
 	// All slot and ownership annotations must be gone from the BootcNode.
-	var finalBN bootcv1alpha1.BootcNode
+	var finalBN bootcv1alpha2.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).To(Succeed())
 	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot))
 	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationWasCordoned))
@@ -332,9 +332,9 @@ func TestFreeCompletedSlotsRemovesTaintForAlreadyUpToDateNode(t *testing.T) {
 		testImageDigestRefA,
 		testutil.WithBootcNodeBootedDigest(testDigestA),
 		testutil.WithBootcNodeCondition(
-			bootcv1alpha1.NodeIdle,
+			bootcv1alpha2.NodeIdle,
 			metav1.ConditionTrue,
-			bootcv1alpha1.NodeReasonIdle,
+			bootcv1alpha2.NodeReasonIdle,
 		),
 		testutil.WithBootcNodeAnnotation(constants.AnnotationOwnsOsNotReadyTaint, "true"),
 	)
@@ -348,7 +348,7 @@ func TestFreeCompletedSlotsRemovesTaintForAlreadyUpToDateNode(t *testing.T) {
 
 	r, _ := newFakeReconciler(bn, k8sNode)
 
-	rs := &rolloutState{upToDate: []*bootcv1alpha1.BootcNode{bn}}
+	rs := &rolloutState{upToDate: []*bootcv1alpha2.BootcNode{bn}}
 	g.Expect(r.freeCompletedSlots(ctx, rs)).To(Succeed())
 
 	// Taint must be removed from the Node.
@@ -357,7 +357,7 @@ func TestFreeCompletedSlotsRemovesTaintForAlreadyUpToDateNode(t *testing.T) {
 	g.Expect(nodeHasOsNotReadyTaint(&finalNode)).To(BeFalse(), "taint should be removed")
 
 	// Ownership annotation must be cleared from the BootcNode.
-	var finalBN bootcv1alpha1.BootcNode
+	var finalBN bootcv1alpha2.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).To(Succeed())
 	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationOwnsOsNotReadyTaint))
 
@@ -377,9 +377,9 @@ func TestFreeCompletedSlotsHoldsTaintWhenNotReady(t *testing.T) {
 		testImageDigestRefA,
 		testutil.WithBootcNodeBootedDigest(testDigestA),
 		testutil.WithBootcNodeCondition(
-			bootcv1alpha1.NodeIdle,
+			bootcv1alpha2.NodeIdle,
 			metav1.ConditionTrue,
-			bootcv1alpha1.NodeReasonIdle,
+			bootcv1alpha2.NodeReasonIdle,
 		),
 		testutil.WithBootcNodeAnnotation(constants.AnnotationOwnsOsNotReadyTaint, "true"),
 	)
@@ -393,7 +393,7 @@ func TestFreeCompletedSlotsHoldsTaintWhenNotReady(t *testing.T) {
 	)
 
 	r, counting := newFakeReconciler(bn, k8sNode)
-	rs := &rolloutState{upToDate: []*bootcv1alpha1.BootcNode{bn}}
+	rs := &rolloutState{upToDate: []*bootcv1alpha2.BootcNode{bn}}
 	g.Expect(r.freeCompletedSlots(ctx, rs)).To(Succeed())
 
 	// No patches should have been issued.
@@ -419,9 +419,9 @@ func TestFreeCompletedSlotsNoOpWhenNoTaintOwnership(t *testing.T) {
 		testImageDigestRefA,
 		testutil.WithBootcNodeBootedDigest(testDigestA),
 		testutil.WithBootcNodeCondition(
-			bootcv1alpha1.NodeIdle,
+			bootcv1alpha2.NodeIdle,
 			metav1.ConditionTrue,
-			bootcv1alpha1.NodeReasonIdle,
+			bootcv1alpha2.NodeReasonIdle,
 		),
 	)
 
@@ -432,7 +432,7 @@ func TestFreeCompletedSlotsNoOpWhenNoTaintOwnership(t *testing.T) {
 	)
 
 	r, counting := newFakeReconciler(bn, k8sNode)
-	rs := &rolloutState{upToDate: []*bootcv1alpha1.BootcNode{bn}}
+	rs := &rolloutState{upToDate: []*bootcv1alpha2.BootcNode{bn}}
 	g.Expect(r.freeCompletedSlots(ctx, rs)).To(Succeed())
 
 	g.Expect(counting.nodePatches).To(Equal(0), "no patches should be issued")
@@ -451,9 +451,9 @@ func TestDriveRolloutRemovesTaintForAlreadyUpToDateNode(t *testing.T) {
 		testImageDigestRefA,
 		testutil.WithBootcNodeBootedDigest(testDigestA),
 		testutil.WithBootcNodeCondition(
-			bootcv1alpha1.NodeIdle,
+			bootcv1alpha2.NodeIdle,
 			metav1.ConditionTrue,
-			bootcv1alpha1.NodeReasonIdle,
+			bootcv1alpha2.NodeReasonIdle,
 		),
 		testutil.WithBootcNodeAnnotation(constants.AnnotationOwnsOsNotReadyTaint, "true"),
 	)
@@ -469,7 +469,7 @@ func TestDriveRolloutRemovesTaintForAlreadyUpToDateNode(t *testing.T) {
 	pool.Status.TargetDigest = testDigestA
 
 	r, _ := newFakeReconciler(bn, k8sNode)
-	ownedNodes := map[string]*bootcv1alpha1.BootcNode{"up-to-date-node": bn}
+	ownedNodes := map[string]*bootcv1alpha2.BootcNode{"up-to-date-node": bn}
 
 	_, err := r.driveRollout(ctx, pool, ownedNodes)
 	g.Expect(err).NotTo(HaveOccurred())
@@ -481,7 +481,7 @@ func TestDriveRolloutRemovesTaintForAlreadyUpToDateNode(t *testing.T) {
 		"startup taint must be removed for a node that is already up-to-date")
 
 	// Ownership annotation must be cleared from the BootcNode.
-	var finalBN bootcv1alpha1.BootcNode
+	var finalBN bootcv1alpha2.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "up-to-date-node"}, &finalBN)).To(Succeed())
 	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationOwnsOsNotReadyTaint))
 }

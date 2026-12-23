@@ -12,7 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
 // NodeRebootTimeout is how long to wait for a node to reboot into a new image
@@ -35,14 +35,14 @@ func WaitForNodeIdle(
 	matchers := []types.GomegaMatcher{
 		gomega.HaveField("Booted", gomega.Not(gomega.BeNil())),
 		gomega.HaveField("Conditions", gomega.ContainElement(gomega.And(
-			gomega.HaveField("Type", bootcv1alpha1.NodeIdle),
+			gomega.HaveField("Type", bootcv1alpha2.NodeIdle),
 			gomega.HaveField("Status", metav1.ConditionTrue),
-			gomega.HaveField("Reason", bootcv1alpha1.NodeReasonIdle),
+			gomega.HaveField("Reason", bootcv1alpha2.NodeReasonIdle),
 		))),
 	}
 	matchers = append(matchers, extraMatchers...)
-	g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := c.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Status, err
 	}).WithTimeout(timeout).Should(gomega.And(matchers...))

@@ -1,6 +1,6 @@
 # This sample pool targets all worker nodes. All optional fields are shown
 # commented out with default or example values.
-apiVersion: node.bootc.dev/v1alpha1
+apiVersion: node.bootc.dev/v1alpha2
 kind: BootcNodePool
 metadata:
   name: workers

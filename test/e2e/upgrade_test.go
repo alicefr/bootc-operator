@@ -23,7 +23,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/config"
 	"github.com/bootc-dev/bootc-operator/internal/controller"
 	"github.com/bootc-dev/bootc-operator/test/e2e/e2eutil"
@@ -141,7 +141,7 @@ func TestOperatorUpgrade(t *testing.T) {
 
 	testutil.WaitForNodeIdle(t, g, ctx, env.Client, nodeName, 3*time.Minute)
 
-	var originalNode bootcv1alpha1.BootcNode
+	var originalNode bootcv1alpha2.BootcNode
 	nodeKey := client.ObjectKey{Name: nodeName}
 	g.Expect(env.Client.Get(ctx, nodeKey, &originalNode)).To(Succeed())
 	t.Logf("Node %q is Idle with released operator", nodeName)
@@ -166,10 +166,10 @@ func TestOperatorUpgrade(t *testing.T) {
 		Should(poolAllUpdated(1, env.NodeImageDigest()))
 
 	// A replacement with the same name can also report healthy status.
-	var currentPool bootcv1alpha1.BootcNodePool
+	var currentPool bootcv1alpha2.BootcNodePool
 	g.Expect(env.Client.Get(ctx, client.ObjectKeyFromObject(pool), &currentPool)).To(Succeed())
 	g.Expect(currentPool.UID).To(Equal(pool.UID), "upgrade replaced BootcNodePool %s", pool.Name)
-	var currentNode bootcv1alpha1.BootcNode
+	var currentNode bootcv1alpha2.BootcNode
 	g.Expect(env.Client.Get(ctx, nodeKey, &currentNode)).To(Succeed())
 	g.Expect(currentNode.UID).To(Equal(originalNode.UID), "upgrade replaced BootcNode %s", nodeName)
 
@@ -205,19 +205,19 @@ func uninstallOperator(
 	g Gomega,
 	ctx context.Context,
 	env *e2eutil.Env,
-	originalConfig *bootcv1alpha1.BootcOperatorConfig,
+	originalConfig *bootcv1alpha2.BootcOperatorConfig,
 ) {
 	t.Helper()
 
 	t.Logf("Deleting custom resources...")
-	g.Expect(env.Client.DeleteAllOf(ctx, &bootcv1alpha1.BootcNodePool{})).To(Succeed())
-	g.Expect(env.Client.DeleteAllOf(ctx, &bootcv1alpha1.BootcNode{})).To(Succeed())
+	g.Expect(env.Client.DeleteAllOf(ctx, &bootcv1alpha2.BootcNodePool{})).To(Succeed())
+	g.Expect(env.Client.DeleteAllOf(ctx, &bootcv1alpha2.BootcNode{})).To(Succeed())
 
 	g.Eventually(func(g Gomega) {
-		var pools bootcv1alpha1.BootcNodePoolList
+		var pools bootcv1alpha2.BootcNodePoolList
 		g.Expect(env.Client.List(ctx, &pools)).To(Succeed())
 		g.Expect(pools.Items).To(BeEmpty())
-		var nodes bootcv1alpha1.BootcNodeList
+		var nodes bootcv1alpha2.BootcNodeList
 		g.Expect(env.Client.List(ctx, &nodes)).To(Succeed())
 		g.Expect(nodes.Items).To(BeEmpty())
 	}).WithTimeout(2*time.Minute).Should(Succeed(),
@@ -367,7 +367,7 @@ func splitImage(ref string) (repo, tag string) {
 
 // releasedControllerArgs carries CR settings to releases that only support CLI
 // flags. Present CR fields come last and override Deployment arguments.
-func releasedControllerArgs(cfg *bootcv1alpha1.BootcOperatorConfig, explicit []string) []string {
+func releasedControllerArgs(cfg *bootcv1alpha2.BootcOperatorConfig, explicit []string) []string {
 	args, _ := splitNamespaceArgs(explicit)
 	if cfg != nil && cfg.Spec.Controller != nil {
 		c := cfg.Spec.Controller
@@ -389,9 +389,9 @@ func releasedControllerArgs(cfg *bootcv1alpha1.BootcOperatorConfig, explicit []s
 // settings as flags with CR-first precedence, without unsupported namespace flags.
 func TestReleasedControllerArgs(t *testing.T) {
 	allowInsecure, seconds := true, int32(17)
-	cfg := &bootcv1alpha1.BootcOperatorConfig{
-		Spec: bootcv1alpha1.BootcOperatorConfigSpec{
-			Controller: &bootcv1alpha1.OperatorControllerConfig{
+	cfg := &bootcv1alpha2.BootcOperatorConfig{
+		Spec: bootcv1alpha2.BootcOperatorConfigSpec{
+			Controller: &bootcv1alpha2.OperatorControllerConfig{
 				AllowInsecureRegistry: &allowInsecure, TagResolutionPeriodSeconds: &seconds,
 				PullSecretNamespaces: []string{"from-cr"},
 			},
@@ -399,15 +399,15 @@ func TestReleasedControllerArgs(t *testing.T) {
 	}
 	for _, tt := range []struct {
 		name     string
-		cfg      *bootcv1alpha1.BootcOperatorConfig
+		cfg      *bootcv1alpha2.BootcOperatorConfig
 		explicit []string
 		wantHTTP bool
 		wantWait time.Duration
 	}{
 		{name: "absent config", wantWait: 5 * time.Minute},
-		{name: "omitted fields", cfg: &bootcv1alpha1.BootcOperatorConfig{}, wantWait: 5 * time.Minute},
+		{name: "omitted fields", cfg: &bootcv1alpha2.BootcOperatorConfig{}, wantWait: 5 * time.Minute},
 		{name: "saved settings", cfg: cfg, wantHTTP: true, wantWait: 17 * time.Second},
-		{name: "omitted field retains CLI precision", cfg: &bootcv1alpha1.BootcOperatorConfig{}, explicit: []string{"--tag-resolution-interval=1500ms"}, wantWait: 1500 * time.Millisecond},
+		{name: "omitted field retains CLI precision", cfg: &bootcv1alpha2.BootcOperatorConfig{}, explicit: []string{"--tag-resolution-interval=1500ms"}, wantWait: 1500 * time.Millisecond},
 		{name: "omit unsupported namespace flag", cfg: cfg, explicit: []string{"--pull-secret-namespaces", "team-a"}, wantHTTP: true, wantWait: 17 * time.Second},
 		{
 			name: "CR fields override arguments", cfg: cfg,
@@ -473,7 +473,7 @@ func controllerPullSecretNamespaces(
 }
 
 func effectivePullSecretNamespaces(
-	args []string, cfg *bootcv1alpha1.BootcOperatorConfig, operatorNamespace string,
+	args []string, cfg *bootcv1alpha2.BootcOperatorConfig, operatorNamespace string,
 ) ([]string, error) {
 	fs := flag.NewFlagSet("controller namespaces", flag.ContinueOnError)
 	value := fs.String(config.PullSecretNamespacesFlag, "", "")
@@ -545,8 +545,8 @@ func readHelmControllerValues(t *testing.T) helmControllerValues {
 // TestEffectivePullSecretNamespaces checks CR-first namespace selection, CLI
 // fallback for omitted fields, and the operator namespace always remaining allowed.
 func TestEffectivePullSecretNamespaces(t *testing.T) {
-	cfg := &bootcv1alpha1.BootcOperatorConfig{Spec: bootcv1alpha1.BootcOperatorConfigSpec{
-		Controller: &bootcv1alpha1.OperatorControllerConfig{
+	cfg := &bootcv1alpha2.BootcOperatorConfig{Spec: bootcv1alpha2.BootcOperatorConfigSpec{
+		Controller: &bootcv1alpha2.OperatorControllerConfig{
 			PullSecretNamespaces: []string{"from-cr"},
 		},
 	}}
@@ -554,7 +554,7 @@ func TestEffectivePullSecretNamespaces(t *testing.T) {
 	empty.Spec.Controller.PullSecretNamespaces = []string{}
 	for _, tc := range []struct {
 		name       string
-		cfg        *bootcv1alpha1.BootcOperatorConfig
+		cfg        *bootcv1alpha2.BootcOperatorConfig
 		args, want []string
 	}{
 		{"defaults", nil, nil, []string{"operator"}},
@@ -636,8 +636,8 @@ func waitForOperatorLeader(
 func readOperatorConfig(
 	ctx context.Context,
 	c client.Client,
-) (*bootcv1alpha1.BootcOperatorConfig, error) {
-	var configs bootcv1alpha1.BootcOperatorConfigList
+) (*bootcv1alpha2.BootcOperatorConfig, error) {
+	var configs bootcv1alpha2.BootcOperatorConfigList
 	if err := c.List(ctx, &configs); err != nil {
 		return nil, fmt.Errorf("list operator configurations: %w", err)
 	}
@@ -659,7 +659,7 @@ func readOperatorConfig(
 func restoreOperatorConfig(
 	ctx context.Context,
 	c client.Client,
-	original *bootcv1alpha1.BootcOperatorConfig,
+	original *bootcv1alpha2.BootcOperatorConfig,
 ) error {
 	current, err := readOperatorConfig(ctx, c)
 	if err != nil {

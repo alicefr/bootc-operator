@@ -8,20 +8,20 @@ import (
 
 	. "github.com/onsi/gomega"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
 func TestImageMatchesDigest(t *testing.T) {
 	contentDigest := "sha256:" + strings.Repeat("a", 64)
 	listDigest := "sha256:" + strings.Repeat("b", 64)
-	info := &bootcv1alpha1.ImageInfo{
+	info := &bootcv1alpha2.ImageInfo{
 		Image:       "example.com/node@" + listDigest,
 		ImageDigest: contentDigest,
 	}
 
 	for _, tt := range []struct {
 		name   string
-		info   *bootcv1alpha1.ImageInfo
+		info   *bootcv1alpha2.ImageInfo
 		digest string
 		want   bool
 	}{

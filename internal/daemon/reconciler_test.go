@@ -13,7 +13,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/bootc"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -69,15 +69,15 @@ func TestReconcilePopulatesStatus(t *testing.T) {
 		_ = k8sClient.Delete(ctx, bn)
 	})
 
-	g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
-		var got bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
+		var got bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 		return got.Status, err
 	}).Should(And(
 		HaveField("BootcVersion", testBootcVersion),
 		HaveField("BootcFeatures", ConsistOf(
-			bootcv1alpha1.BootcFeatureDownloadOnly,
-			bootcv1alpha1.BootcFeatureSoftReboot,
+			bootcv1alpha2.BootcFeatureDownloadOnly,
+			bootcv1alpha2.BootcFeatureSoftReboot,
 		)),
 		HaveField("Booted", And(
 			Not(BeNil()),
@@ -99,14 +99,14 @@ func TestReconcilePopulatesStatus(t *testing.T) {
 		)),
 		HaveField("Conditions", And(
 			ContainElement(And(
-				HaveField("Type", bootcv1alpha1.NodeIdle),
+				HaveField("Type", bootcv1alpha2.NodeIdle),
 				HaveField("Status", metav1.ConditionTrue),
-				HaveField("Reason", bootcv1alpha1.NodeReasonIdle),
+				HaveField("Reason", bootcv1alpha2.NodeReasonIdle),
 			)),
 			ContainElement(And(
-				HaveField("Type", bootcv1alpha1.NodeDegraded),
+				HaveField("Type", bootcv1alpha2.NodeDegraded),
 				HaveField("Status", metav1.ConditionFalse),
-				HaveField("Reason", bootcv1alpha1.NodeReasonHealthy),
+				HaveField("Reason", bootcv1alpha2.NodeReasonHealthy),
 			)),
 		)),
 	))
@@ -128,15 +128,15 @@ func TestReconcileBootcVersionErrorNotDegraded(t *testing.T) {
 		_ = k8sClient.Delete(ctx, bn)
 	})
 
-	g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
-		var got bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
+		var got bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 		return got.Status, err
 	}).Should(And(
 		HaveField("BootcVersion", BeEmpty()),
 		HaveField("Booted", HaveField("ImageDigest", testutil.DigestA)),
 		HaveField("Conditions", ContainElement(And(
-			HaveField("Type", bootcv1alpha1.NodeDegraded),
+			HaveField("Type", bootcv1alpha2.NodeDegraded),
 			HaveField("Status", metav1.ConditionFalse),
 		))),
 	))
@@ -146,18 +146,18 @@ func TestReconcileBootcFeatures(t *testing.T) {
 	tests := []struct {
 		name string
 		help string
-		want []bootcv1alpha1.BootcFeature
+		want []bootcv1alpha2.BootcFeature
 	}{
 		{name: "none", help: "Options:\n      --apply\n", want: nil},
 		{
 			name: "soft reboot only",
 			help: testSwitchHelpBase,
-			want: []bootcv1alpha1.BootcFeature{bootcv1alpha1.BootcFeatureSoftReboot},
+			want: []bootcv1alpha2.BootcFeature{bootcv1alpha2.BootcFeatureSoftReboot},
 		},
 		{
 			name: "download only",
 			help: "Options:\n      --apply\n      --download-only\n      --from-downloaded\n",
-			want: []bootcv1alpha1.BootcFeature{bootcv1alpha1.BootcFeatureDownloadOnly},
+			want: []bootcv1alpha2.BootcFeature{bootcv1alpha2.BootcFeatureDownloadOnly},
 		},
 	}
 
@@ -178,8 +178,8 @@ func TestReconcileBootcFeatures(t *testing.T) {
 				_ = k8sClient.Delete(ctx, bn)
 			})
 
-			g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
-				var got bootcv1alpha1.BootcNode
+			g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
+				var got bootcv1alpha2.BootcNode
 				err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 				return got.Status, err
 			}).Should(And(
@@ -209,13 +209,13 @@ func TestReconcileBootcFeaturesProbeError(t *testing.T) {
 	})
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var got bootcv1alpha1.BootcNode
+		var got bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 		return got.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.NodeDegraded),
+		HaveField("Type", bootcv1alpha2.NodeDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.NodeReasonError),
+		HaveField("Reason", bootcv1alpha2.NodeReasonError),
 		HaveField("Message", ContainSubstring("detecting bootc features: nsenter failed")),
 	)))
 	g.Consistently(fake.getStageImg, time.Second).
@@ -223,26 +223,26 @@ func TestReconcileBootcFeaturesProbeError(t *testing.T) {
 
 	// A previously reported value survives failed probes, e.g. after a
 	// daemon restart.
-	var got bootcv1alpha1.BootcNode
+	var got bootcv1alpha2.BootcNode
 	g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)).To(Succeed())
 	orig := got.DeepCopy()
-	got.Status.BootcFeatures = []bootcv1alpha1.BootcFeature{bootcv1alpha1.BootcFeatureSoftReboot}
+	got.Status.BootcFeatures = []bootcv1alpha2.BootcFeature{bootcv1alpha2.BootcFeatureSoftReboot}
 	g.Expect(k8sClient.Status().Patch(ctx, &got, client.MergeFrom(orig))).To(Succeed())
 
 	// Trigger another reconcile with a spec change.
 	g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)).To(Succeed())
 	gen := got.Generation
 	orig = got.DeepCopy()
-	got.Spec.RebootPolicy = bootcv1alpha1.RebootPolicyRebootOnly
+	got.Spec.RebootPolicy = bootcv1alpha2.RebootPolicyRebootOnly
 	g.Expect(k8sClient.Patch(ctx, &got, client.MergeFrom(orig))).To(Succeed())
 
-	g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
-		var cur bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
+		var cur bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &cur)
 		return cur.Status, err
 	}).Should(And(
 		HaveField("ObservedGeneration", BeNumerically(">", gen)),
-		HaveField("BootcFeatures", ConsistOf(bootcv1alpha1.BootcFeatureSoftReboot)),
+		HaveField("BootcFeatures", ConsistOf(bootcv1alpha2.BootcFeatureSoftReboot)),
 	))
 }
 
@@ -262,13 +262,13 @@ func TestReconcileBootcStatusError(t *testing.T) {
 	})
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var got bootcv1alpha1.BootcNode
+		var got bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 		return got.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.NodeDegraded),
+		HaveField("Type", bootcv1alpha2.NodeDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.NodeReasonError),
+		HaveField("Reason", bootcv1alpha2.NodeReasonError),
 		HaveField(
 			"Message",
 			Equal(
@@ -293,8 +293,8 @@ func TestStagingTriggered(t *testing.T) {
 		_ = k8sClient.Delete(ctx, bn)
 	})
 
-	g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
-		var got bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
+		var got bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 		return got.Status, err
 	}).Should(And(
@@ -304,12 +304,12 @@ func TestStagingTriggered(t *testing.T) {
 		)),
 		HaveField("Conditions", And(
 			ContainElement(And(
-				HaveField("Type", bootcv1alpha1.NodeIdle),
+				HaveField("Type", bootcv1alpha2.NodeIdle),
 				HaveField("Status", metav1.ConditionFalse),
-				HaveField("Reason", bootcv1alpha1.NodeReasonStaged),
+				HaveField("Reason", bootcv1alpha2.NodeReasonStaged),
 			)),
 			ContainElement(And(
-				HaveField("Type", bootcv1alpha1.NodeDegraded),
+				HaveField("Type", bootcv1alpha2.NodeDegraded),
 				HaveField("Status", metav1.ConditionFalse),
 			)),
 		)),
@@ -336,19 +336,19 @@ func TestStagingError(t *testing.T) {
 	})
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var got bootcv1alpha1.BootcNode
+		var got bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 		return got.Status.Conditions, err
 	}).Should(And(
 		ContainElement(And(
-			HaveField("Type", bootcv1alpha1.NodeIdle),
+			HaveField("Type", bootcv1alpha2.NodeIdle),
 			HaveField("Status", metav1.ConditionTrue),
-			HaveField("Reason", bootcv1alpha1.NodeReasonIdle),
+			HaveField("Reason", bootcv1alpha2.NodeReasonIdle),
 		)),
 		ContainElement(And(
-			HaveField("Type", bootcv1alpha1.NodeDegraded),
+			HaveField("Type", bootcv1alpha2.NodeDegraded),
 			HaveField("Status", metav1.ConditionTrue),
-			HaveField("Reason", bootcv1alpha1.NodeReasonError),
+			HaveField("Reason", bootcv1alpha2.NodeReasonError),
 			HaveField("Message", Equal(fmt.Sprintf("bootc stage failed: %s", stageErrMsg))),
 		)),
 	))
@@ -371,13 +371,13 @@ func TestAlreadyStaged(t *testing.T) {
 	})
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var got bootcv1alpha1.BootcNode
+		var got bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 		return got.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.NodeIdle),
+		HaveField("Type", bootcv1alpha2.NodeIdle),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.NodeReasonStaged),
+		HaveField("Reason", bootcv1alpha2.NodeReasonStaged),
 	)))
 
 	g.Expect(fake.getStageImg()).To(BeEmpty())
@@ -396,7 +396,7 @@ func TestRebootingSet(t *testing.T) {
 	bn := testutil.NewBootcNode(
 		testNodeName,
 		testutil.ImageDigestRefB,
-		testutil.WithBootcNodeDesiredImageState(bootcv1alpha1.DesiredImageStateBooted),
+		testutil.WithBootcNodeDesiredImageState(bootcv1alpha2.DesiredImageStateBooted),
 	)
 	g.Expect(k8sClient.Create(ctx, bn)).To(Succeed())
 	t.Cleanup(func() {
@@ -404,13 +404,13 @@ func TestRebootingSet(t *testing.T) {
 	})
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var got bootcv1alpha1.BootcNode
+		var got bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 		return got.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.NodeIdle),
+		HaveField("Type", bootcv1alpha2.NodeIdle),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.NodeReasonRebooting),
+		HaveField("Reason", bootcv1alpha2.NodeReasonRebooting),
 	)))
 
 	g.Expect(fake.getRebooted()).To(BeTrue())
@@ -429,8 +429,8 @@ func TestSoftReboot(t *testing.T) {
 	bn := testutil.NewBootcNode(
 		testNodeName,
 		testutil.ImageDigestRefB,
-		testutil.WithBootcNodeDesiredImageState(bootcv1alpha1.DesiredImageStateBooted),
-		testutil.WithBootcNodeRebootPolicy(bootcv1alpha1.RebootPolicyAllowSoftReboot),
+		testutil.WithBootcNodeDesiredImageState(bootcv1alpha2.DesiredImageStateBooted),
+		testutil.WithBootcNodeRebootPolicy(bootcv1alpha2.RebootPolicyAllowSoftReboot),
 	)
 	g.Expect(k8sClient.Create(ctx, bn)).To(Succeed())
 	t.Cleanup(func() {
@@ -438,13 +438,13 @@ func TestSoftReboot(t *testing.T) {
 	})
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var got bootcv1alpha1.BootcNode
+		var got bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 		return got.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.NodeIdle),
+		HaveField("Type", bootcv1alpha2.NodeIdle),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.NodeReasonRebooting),
+		HaveField("Reason", bootcv1alpha2.NodeReasonRebooting),
 	)))
 
 	g.Expect(fake.getRebooted()).To(BeFalse(), "should not use systemctl reboot")
@@ -465,8 +465,8 @@ func TestRebootOnlyPolicy(t *testing.T) {
 	bn := testutil.NewBootcNode(
 		testNodeName,
 		testutil.ImageDigestRefB,
-		testutil.WithBootcNodeDesiredImageState(bootcv1alpha1.DesiredImageStateBooted),
-		testutil.WithBootcNodeRebootPolicy(bootcv1alpha1.RebootPolicyRebootOnly),
+		testutil.WithBootcNodeDesiredImageState(bootcv1alpha2.DesiredImageStateBooted),
+		testutil.WithBootcNodeRebootPolicy(bootcv1alpha2.RebootPolicyRebootOnly),
 	)
 	g.Expect(k8sClient.Create(ctx, bn)).To(Succeed())
 	t.Cleanup(func() {
@@ -474,13 +474,13 @@ func TestRebootOnlyPolicy(t *testing.T) {
 	})
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var got bootcv1alpha1.BootcNode
+		var got bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 		return got.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.NodeIdle),
+		HaveField("Type", bootcv1alpha2.NodeIdle),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.NodeReasonRebooting),
+		HaveField("Reason", bootcv1alpha2.NodeReasonRebooting),
 	)))
 
 	g.Expect(fake.getRebooted()).To(BeTrue(), "should use systemctl reboot")
@@ -503,15 +503,15 @@ func TestRollback(t *testing.T) {
 		_ = k8sClient.Delete(ctx, bn)
 	})
 
-	g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
-		var got bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
+		var got bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &got)
 		return got.Status, err
 	}).Should(And(
 		HaveField("Conditions", ContainElement(And(
-			HaveField("Type", bootcv1alpha1.NodeIdle),
+			HaveField("Type", bootcv1alpha2.NodeIdle),
 			HaveField("Status", metav1.ConditionFalse),
-			HaveField("Reason", bootcv1alpha1.NodeReasonStaged),
+			HaveField("Reason", bootcv1alpha2.NodeReasonStaged),
 		))),
 		HaveField("Staged", And(
 			Not(BeNil()),
@@ -550,7 +550,7 @@ func TestCancelInflightStage(t *testing.T) {
 	close(firstBlock)
 
 	g.Eventually(func() error {
-		var latest bootcv1alpha1.BootcNode
+		var latest bootcv1alpha2.BootcNode
 		if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(bn), &latest); err != nil {
 			return err
 		}
@@ -567,29 +567,29 @@ func TestRebootMethod(t *testing.T) {
 	tests := []struct {
 		name        string
 		help        string
-		policy      bootcv1alpha1.RebootPolicy
+		policy      bootcv1alpha2.RebootPolicy
 		wantApplied bool
 	}{
 		{
 			name:   "reboot only",
 			help:   testSwitchHelpAll,
-			policy: bootcv1alpha1.RebootPolicyRebootOnly,
+			policy: bootcv1alpha2.RebootPolicyRebootOnly,
 		},
 		{
 			name:        "soft reboot",
 			help:        testSwitchHelpAll,
-			policy:      bootcv1alpha1.RebootPolicyAllowSoftReboot,
+			policy:      bootcv1alpha2.RebootPolicyAllowSoftReboot,
 			wantApplied: true,
 		},
 		{
 			name:   "soft reboot without download only falls back to full reboot",
 			help:   testSwitchHelpBase,
-			policy: bootcv1alpha1.RebootPolicyAllowSoftReboot,
+			policy: bootcv1alpha2.RebootPolicyAllowSoftReboot,
 		},
 		{
 			name:   "unsupported soft reboot falls back to full reboot",
 			help:   "Options:\n      --apply\n",
-			policy: bootcv1alpha1.RebootPolicyAllowSoftReboot,
+			policy: bootcv1alpha2.RebootPolicyAllowSoftReboot,
 		},
 	}
 
@@ -608,7 +608,7 @@ func TestRebootMethod(t *testing.T) {
 			bn := testutil.NewBootcNode(
 				testNodeName,
 				testutil.ImageDigestRefB,
-				testutil.WithBootcNodeDesiredImageState(bootcv1alpha1.DesiredImageStateBooted),
+				testutil.WithBootcNodeDesiredImageState(bootcv1alpha2.DesiredImageStateBooted),
 				testutil.WithBootcNodeRebootPolicy(tt.policy),
 			)
 			g.Expect(k8sClient.Create(ctx, bn)).To(Succeed())

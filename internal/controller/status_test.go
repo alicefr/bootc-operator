@@ -9,7 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
 
@@ -22,7 +22,7 @@ func TestSyncPoolStatusAllUpdated(t *testing.T) {
 	pool.Status.TargetDigest = testDigestA
 
 	rs := &rolloutState{
-		upToDate: []*bootcv1alpha1.BootcNode{
+		upToDate: []*bootcv1alpha2.BootcNode{
 			testutil.NewBootcNode(
 				"n1",
 				testImageDigestRefA,
@@ -50,9 +50,9 @@ func TestSyncPoolStatusAllUpdated(t *testing.T) {
 	g.Expect(pool.Status.DeployedDigest).To(Equal(testDigestA))
 	g.Expect(pool.Status.UpdateAvailable).To(BeFalse())
 	g.Expect(pool.Status.Conditions).To(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolUpToDate),
+		HaveField("Type", bootcv1alpha2.PoolUpToDate),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolAllUpdated),
+		HaveField("Reason", bootcv1alpha2.PoolAllUpdated),
 	)))
 }
 
@@ -65,35 +65,35 @@ func TestSyncPoolStatusRolloutInProgress(t *testing.T) {
 	pool.Status.TargetDigest = testDigestA
 
 	rs := &rolloutState{
-		upToDate: []*bootcv1alpha1.BootcNode{
+		upToDate: []*bootcv1alpha2.BootcNode{
 			testutil.NewBootcNode(
 				"n1",
 				testImageDigestRefA,
 				testutil.WithBootcNodeBootedDigest(testDigestA),
 			),
 		},
-		pending: []*bootcv1alpha1.BootcNode{
+		pending: []*bootcv1alpha2.BootcNode{
 			testutil.NewBootcNode(
 				"n2",
 				testImageDigestRefA,
 				testutil.WithBootcNodeBootedDigest(testDigestB),
 			),
 		},
-		staging: []*bootcv1alpha1.BootcNode{
+		staging: []*bootcv1alpha2.BootcNode{
 			testutil.NewBootcNode(
 				"n3",
 				testImageDigestRefA,
 				testutil.WithBootcNodeBootedDigest(testDigestB),
 			),
 		},
-		staged: []*bootcv1alpha1.BootcNode{
+		staged: []*bootcv1alpha2.BootcNode{
 			testutil.NewBootcNode(
 				"n4",
 				testImageDigestRefA,
 				testutil.WithBootcNodeBootedDigest(testDigestB),
 			),
 		},
-		rebooting: []*bootcv1alpha1.BootcNode{
+		rebooting: []*bootcv1alpha2.BootcNode{
 			testutil.NewBootcNode(
 				"n5",
 				testImageDigestRefA,
@@ -109,9 +109,9 @@ func TestSyncPoolStatusRolloutInProgress(t *testing.T) {
 	g.Expect(pool.Status.UpdatingCount).To(Equal(int32(4)))
 	g.Expect(pool.Status.DegradedCount).To(Equal(int32(0)))
 	g.Expect(pool.Status.Conditions).To(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolUpToDate),
+		HaveField("Type", bootcv1alpha2.PoolUpToDate),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.PoolRolloutInProgress),
+		HaveField("Reason", bootcv1alpha2.PoolRolloutInProgress),
 		HaveField(
 			"Message",
 			Equal("1/5 updated; 1 pending, 1 staging, 1 staged, 1 rebooting, 0 degraded"),
@@ -133,14 +133,14 @@ func TestSyncPoolStatusPaused(t *testing.T) {
 	pool.Status.TargetDigest = testDigestA
 
 	rs := &rolloutState{
-		upToDate: []*bootcv1alpha1.BootcNode{
+		upToDate: []*bootcv1alpha2.BootcNode{
 			testutil.NewBootcNode(
 				"n1",
 				testImageDigestRefA,
 				testutil.WithBootcNodeBootedDigest(testDigestA),
 			),
 		},
-		pending: []*bootcv1alpha1.BootcNode{
+		pending: []*bootcv1alpha2.BootcNode{
 			testutil.NewBootcNode(
 				"n2",
 				testImageDigestRefA,
@@ -160,9 +160,9 @@ func TestSyncPoolStatusPaused(t *testing.T) {
 	g.Expect(pool.Status.UpdatedCount).To(Equal(int32(1)))
 	g.Expect(pool.Status.UpdatingCount).To(Equal(int32(2)))
 	g.Expect(pool.Status.Conditions).To(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolUpToDate),
+		HaveField("Type", bootcv1alpha2.PoolUpToDate),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.PoolPaused),
+		HaveField("Reason", bootcv1alpha2.PoolPaused),
 		HaveField(
 			"Message",
 			Equal("1/3 updated; 2 pending, 0 staging, 0 staged, 0 rebooting, 0 degraded"),
@@ -189,9 +189,9 @@ func TestSyncPoolStatusEmptyPool(t *testing.T) {
 	g.Expect(pool.Status.DeployedDigest).To(Equal(testDigestA))
 	g.Expect(pool.Status.UpdateAvailable).To(BeFalse())
 	g.Expect(pool.Status.Conditions).To(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolUpToDate),
+		HaveField("Type", bootcv1alpha2.PoolUpToDate),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolAllUpdated),
+		HaveField("Reason", bootcv1alpha2.PoolAllUpdated),
 	)))
 }
 
@@ -205,7 +205,7 @@ func TestSyncPoolStatusDeployedDigestPreserved(t *testing.T) {
 	pool.Status.DeployedDigest = testDigestA
 
 	rs := &rolloutState{
-		pending: []*bootcv1alpha1.BootcNode{
+		pending: []*bootcv1alpha2.BootcNode{
 			testutil.NewBootcNode(
 				"n1",
 				testImageDigestRefB,

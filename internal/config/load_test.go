@@ -19,10 +19,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/rest"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
-const configPath = "/apis/node.bootc.dev/v1alpha1/bootcoperatorconfigs"
+const configPath = "/apis/node.bootc.dev/v1alpha2/bootcoperatorconfigs"
 
 func TestLoad(t *testing.T) {
 	resource := schema.GroupResource{Group: "node.bootc.dev", Resource: "bootcoperatorconfigs"}
@@ -159,10 +159,10 @@ func TestValidatePullSecretNamespaces(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			g := NewWithT(t)
-			cfg := &bootcv1alpha1.BootcOperatorConfig{
+			cfg := &bootcv1alpha2.BootcOperatorConfig{
 				ObjectMeta: metav1.ObjectMeta{Name: "custom-config"},
-				Spec: bootcv1alpha1.BootcOperatorConfigSpec{
-					Controller: &bootcv1alpha1.OperatorControllerConfig{
+				Spec: bootcv1alpha2.BootcOperatorConfigSpec{
+					Controller: &bootcv1alpha2.OperatorControllerConfig{
 						PullSecretNamespaces: tt.namespaces,
 					},
 				},
@@ -228,7 +228,7 @@ func TestLoadRequestFailures(t *testing.T) {
 func configScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	scheme := runtime.NewScheme()
-	NewWithT(t).Expect(bootcv1alpha1.AddToScheme(scheme)).To(Succeed())
+	NewWithT(t).Expect(bootcv1alpha2.AddToScheme(scheme)).To(Succeed())
 	return scheme
 }
 

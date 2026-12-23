@@ -25,7 +25,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/test/e2e/e2eutil"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -55,14 +55,14 @@ func TestControllerMembership(t *testing.T) {
 
 	// Wait for BootcNode to appear and verify ownerReference.
 	g.Eventually(func() (*metav1.OwnerReference, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return metav1.GetControllerOf(&bn), err
 	}).Should(And(Not(BeNil()), HaveField("Name", pool.Name)))
 
 	// Verify desiredImage.
 	g.Eventually(func() (string, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Spec.DesiredImage, err
 	}).Should(Equal(env.NodeImageDigestedPullSpec()))
@@ -122,7 +122,7 @@ func TestUpdateReboot(t *testing.T) {
 
 	t.Logf("Node %q is Idle with original image", nodeName)
 
-	var bootcNode bootcv1alpha1.BootcNode
+	var bootcNode bootcv1alpha2.BootcNode
 	g.Expect(env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bootcNode)).To(Succeed())
 
 	// Phase 2: Patch pool to update image.
@@ -138,13 +138,13 @@ func TestUpdateReboot(t *testing.T) {
 	// Phase 3: Wait for Rebooting — the daemon skips reconciliation after
 	// issuing a reboot, so this state is durable until the node goes down.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Status.Conditions, err
 	}).WithTimeout(5*time.Minute).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.NodeIdle),
+		HaveField("Type", bootcv1alpha2.NodeIdle),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.NodeReasonRebooting),
+		HaveField("Reason", bootcv1alpha2.NodeReasonRebooting),
 	)), "expected node to reach Rebooting state")
 
 	t.Logf("Node %q is Rebooting", nodeName)
@@ -154,15 +154,15 @@ func TestUpdateReboot(t *testing.T) {
 		note   string
 	}{
 		{
-			reason: bootcv1alpha1.NodeReasonStaging,
+			reason: bootcv1alpha2.NodeReasonStaging,
 			note:   "Staging image " + updateRef,
 		},
 		{
-			reason: bootcv1alpha1.NodeReasonStaged,
+			reason: bootcv1alpha2.NodeReasonStaged,
 			note:   "Image " + updateRef + " is staged and awaiting reboot",
 		},
 		{
-			reason: bootcv1alpha1.NodeReasonRebooting,
+			reason: bootcv1alpha2.NodeReasonRebooting,
 			note:   "Rebooting into image " + updateRef,
 		},
 	}
@@ -197,9 +197,9 @@ func TestUpdateReboot(t *testing.T) {
 		HaveField("UpdatingCount", BeEquivalentTo(1)),
 		HaveField("UpdateAvailable", BeTrue()),
 		HaveField("Conditions", ContainElement(And(
-			HaveField("Type", bootcv1alpha1.PoolUpToDate),
+			HaveField("Type", bootcv1alpha2.PoolUpToDate),
 			HaveField("Status", metav1.ConditionFalse),
-			HaveField("Reason", bootcv1alpha1.PoolRolloutInProgress),
+			HaveField("Reason", bootcv1alpha2.PoolRolloutInProgress),
 		))),
 	))
 
@@ -277,7 +277,7 @@ func TestTagResolution(t *testing.T) {
 
 	// Verify targetDigest is resolved to the original image digest.
 	g.Eventually(func() (string, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := env.Client.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 		return p.Status.TargetDigest, err
 	}).WithTimeout(1 * time.Minute).Should(Equal(env.NodeImageDigest()))
@@ -308,7 +308,7 @@ func TestTagResolution(t *testing.T) {
 
 	// Wait for the controller to re-resolve and pick up the new digest.
 	g.Eventually(func() (string, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := env.Client.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 		return p.Status.TargetDigest, err
 	}).WithTimeout(1 * time.Minute).Should(Equal(env.NodeImageUpdateDigest()))
@@ -392,13 +392,13 @@ func TestMidRolloutImageChange(t *testing.T) {
 	var rebootingNode string
 	g.Eventually(func(g Gomega) string {
 		for _, name := range []string{nodeA, nodeB} {
-			var bn bootcv1alpha1.BootcNode
+			var bn bootcv1alpha2.BootcNode
 			g.Expect(env.Client.Get(ctx, client.ObjectKey{Name: name}, &bn)).To(Succeed())
 
-			cond := meta.FindStatusCondition(bn.Status.Conditions, bootcv1alpha1.NodeIdle)
+			cond := meta.FindStatusCondition(bn.Status.Conditions, bootcv1alpha2.NodeIdle)
 			if cond != nil &&
 				cond.Status == metav1.ConditionFalse &&
-				cond.Reason == bootcv1alpha1.NodeReasonRebooting {
+				cond.Reason == bootcv1alpha2.NodeReasonRebooting {
 				rebootingNode = name
 				return name
 			}
@@ -548,7 +548,7 @@ func TestPauseResume(t *testing.T) {
 
 	t.Logf("Node %q is Idle with original image", nodeName)
 
-	var bn bootcv1alpha1.BootcNode
+	var bn bootcv1alpha2.BootcNode
 
 	// Phase 2: Patch pool to update image with paused=true.
 	updateRef := env.NodeImageUpdateDigestedPullSpec()
@@ -556,7 +556,7 @@ func TestPauseResume(t *testing.T) {
 	modified := pool.DeepCopy()
 	modified.Spec.Image.Ref = updateRef
 	if modified.Spec.Rollout == nil {
-		modified.Spec.Rollout = &bootcv1alpha1.RolloutSpec{}
+		modified.Spec.Rollout = &bootcv1alpha2.RolloutSpec{}
 	}
 	modified.Spec.Rollout.Paused = true
 	g.Expect(env.Client.Patch(ctx, modified, client.MergeFrom(pool))).To(Succeed())
@@ -566,15 +566,15 @@ func TestPauseResume(t *testing.T) {
 
 	// Phase 3: Wait for node to stage the image. The node should reach
 	// Staged state but not proceed to reboot because the pool is paused.
-	g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
+	g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Status, err
 	}).WithTimeout(5 * time.Minute).Should(And(
 		HaveField("Staged", imageMatchesDigest(env.NodeImageUpdateDigest())),
 		HaveField("Conditions", ContainElement(And(
-			HaveField("Type", bootcv1alpha1.NodeIdle),
+			HaveField("Type", bootcv1alpha2.NodeIdle),
 			HaveField("Status", metav1.ConditionFalse),
-			HaveField("Reason", bootcv1alpha1.NodeReasonStaged),
+			HaveField("Reason", bootcv1alpha2.NodeReasonStaged),
 		))),
 		HaveField("Booted", imageMatchesDigest(env.NodeImageDigest())),
 	))
@@ -587,21 +587,21 @@ func TestPauseResume(t *testing.T) {
 		HaveField("UpdatedCount", BeEquivalentTo(0)),
 		HaveField("UpdateAvailable", BeTrue()),
 		HaveField("Conditions", ContainElement(And(
-			HaveField("Type", bootcv1alpha1.PoolUpToDate),
+			HaveField("Type", bootcv1alpha2.PoolUpToDate),
 			HaveField("Status", metav1.ConditionFalse),
-			HaveField("Reason", bootcv1alpha1.PoolPaused),
+			HaveField("Reason", bootcv1alpha2.PoolPaused),
 		))),
 	))
 
 	// Verify the node stays Staged and does not proceed to reboot.
 	g.Consistently(func() ([]metav1.Condition, error) {
-		var bn2 bootcv1alpha1.BootcNode
+		var bn2 bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn2)
 		return bn2.Status.Conditions, err
 	}).WithTimeout(10*time.Second).WithPolling(2*time.Second).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.NodeIdle),
+		HaveField("Type", bootcv1alpha2.NodeIdle),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.NodeReasonStaged),
+		HaveField("Reason", bootcv1alpha2.NodeReasonStaged),
 	)), "node should remain Staged while paused")
 
 	// Phase 4: Resume the rollout.
@@ -648,7 +648,7 @@ func TestNonExistingImage(t *testing.T) {
 
 	t.Logf("Node %q is Idle with original image", nodeName)
 
-	var bn bootcv1alpha1.BootcNode
+	var bn bootcv1alpha2.BootcNode
 
 	// Phase 2: Patch pool to update to a non-existing image.
 	nonExistingRef := "localhost:5000/node@sha256:0000000000000000000000000000000000000000000000000000000000000000"
@@ -662,14 +662,14 @@ func TestNonExistingImage(t *testing.T) {
 
 	// Phase 3: Wait for node to enter degraded state.
 	// The daemon should fail to pull the image and report an error.
-	g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
+	g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Status, err
 	}).WithTimeout(5*time.Minute).Should(And(
 		HaveField("Conditions", ContainElement(And(
-			HaveField("Type", bootcv1alpha1.NodeDegraded),
+			HaveField("Type", bootcv1alpha2.NodeDegraded),
 			HaveField("Status", metav1.ConditionTrue),
-			HaveField("Reason", bootcv1alpha1.NodeReasonError),
+			HaveField("Reason", bootcv1alpha2.NodeReasonError),
 			HaveField("Message", ContainSubstring("stage failed")),
 		))),
 		HaveField("Booted", imageMatchesDigest(env.NodeImageDigest())),
@@ -685,9 +685,9 @@ func TestNonExistingImage(t *testing.T) {
 		HaveField("DegradedCount", BeEquivalentTo(1)),
 		HaveField("UpdateAvailable", BeTrue()),
 		HaveField("Conditions", ContainElement(And(
-			HaveField("Type", bootcv1alpha1.PoolDegraded),
+			HaveField("Type", bootcv1alpha2.PoolDegraded),
 			HaveField("Status", metav1.ConditionTrue),
-			HaveField("Reason", bootcv1alpha1.PoolNodeDegraded),
+			HaveField("Reason", bootcv1alpha2.PoolNodeDegraded),
 		))),
 	))
 
@@ -711,28 +711,28 @@ func TestSoftReboot(t *testing.T) {
 	ctx := context.Background()
 
 	pool := env.NewPool("soft-reboot", env.NodeImageDigestedPullSpec(),
-		testutil.WithRebootPolicy(bootcv1alpha1.RebootPolicyAllowSoftReboot),
+		testutil.WithRebootPolicy(bootcv1alpha2.RebootPolicyAllowSoftReboot),
 	)
 	g.Expect(env.Client.Create(ctx, pool)).To(Succeed())
 
-	g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Status, err
 	}).WithTimeout(3 * time.Minute).Should(And(
 		HaveField("Booted", Not(BeNil())),
 		HaveField("Conditions", ContainElement(And(
-			HaveField("Type", bootcv1alpha1.NodeIdle),
+			HaveField("Type", bootcv1alpha2.NodeIdle),
 			HaveField("Status", metav1.ConditionTrue),
-			HaveField("Reason", bootcv1alpha1.NodeReasonIdle),
+			HaveField("Reason", bootcv1alpha2.NodeReasonIdle),
 		))),
 	))
 
 	t.Logf("Node %q is Idle with original image", nodeName)
 
-	var bn bootcv1alpha1.BootcNode
+	var bn bootcv1alpha2.BootcNode
 	g.Expect(env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)).To(Succeed())
-	g.Expect(bn.Spec.RebootPolicy).To(Equal(bootcv1alpha1.RebootPolicyAllowSoftReboot),
+	g.Expect(bn.Spec.RebootPolicy).To(Equal(bootcv1alpha2.RebootPolicyAllowSoftReboot),
 		"expected rebootPolicy to be propagated to BootcNode")
 
 	bootIDBefore := readBootID(t, ctx, env, nodeName)
@@ -747,19 +747,19 @@ func TestSoftReboot(t *testing.T) {
 	t.Logf("Patched pool to update image %s", updateRef)
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Status.Conditions, err
 	}).WithTimeout(5*time.Minute).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.NodeIdle),
+		HaveField("Type", bootcv1alpha2.NodeIdle),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.NodeReasonRebooting),
+		HaveField("Reason", bootcv1alpha2.NodeReasonRebooting),
 	)), "expected node to reach Rebooting state")
 
 	t.Logf("Node %q is Rebooting", nodeName)
 
-	g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Status, err
 	}).WithTimeout(testutil.NodeRebootTimeout).Should(And(
@@ -768,9 +768,9 @@ func TestSoftReboot(t *testing.T) {
 			HaveField("ImageDigest", env.NodeImageUpdateDigest()),
 		)),
 		HaveField("Conditions", ContainElement(And(
-			HaveField("Type", bootcv1alpha1.NodeIdle),
+			HaveField("Type", bootcv1alpha2.NodeIdle),
 			HaveField("Status", metav1.ConditionTrue),
-			HaveField("Reason", bootcv1alpha1.NodeReasonIdle),
+			HaveField("Reason", bootcv1alpha2.NodeReasonIdle),
 		))),
 	), "expected node to reach Idle with update image after soft reboot")
 
@@ -845,11 +845,11 @@ func TestPullSecretAuth(t *testing.T) {
 	g.Expect(env.Client.Create(ctx, pool)).To(Succeed())
 
 	// Verify BootcNode gets the pullSecretRef.
-	g.Eventually(func() (*bootcv1alpha1.PullSecretRef, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (*bootcv1alpha2.PullSecretRef, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Spec.PullSecretRef, err
-	}).Should(Equal(&bootcv1alpha1.PullSecretRef{
+	}).Should(Equal(&bootcv1alpha2.PullSecretRef{
 		Name: secret.Name, Namespace: secret.Namespace,
 	}))
 
@@ -1061,8 +1061,8 @@ func TestControllerRecovery(t *testing.T) {
 	g.Expect(env.Client.Patch(ctx, unpaused, client.MergeFrom(pool))).To(Succeed())
 	*pool = *unpaused
 
-	g.Consistently(func() (*bootcv1alpha1.ImageInfo, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Consistently(func() (*bootcv1alpha2.ImageInfo, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Status.Booted, err
 	}).WithTimeout(20*time.Second).WithPolling(2*time.Second).Should(
@@ -1151,10 +1151,10 @@ func readBootID(t *testing.T, ctx context.Context, env *e2eutil.Env, nodeName st
 func fetchPoolStatus(
 	ctx context.Context,
 	c client.Client,
-	pool *bootcv1alpha1.BootcNodePool,
-) func() (bootcv1alpha1.BootcNodePoolStatus, error) {
-	return func() (bootcv1alpha1.BootcNodePoolStatus, error) {
-		var p bootcv1alpha1.BootcNodePool
+	pool *bootcv1alpha2.BootcNodePool,
+) func() (bootcv1alpha2.BootcNodePoolStatus, error) {
+	return func() (bootcv1alpha2.BootcNodePoolStatus, error) {
+		var p bootcv1alpha2.BootcNodePool
 		err := c.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 		return p.Status, err
 	}
@@ -1195,9 +1195,9 @@ func poolAllUpdated(nodeCount int32, deployedDigest string) types.GomegaMatcher 
 		HaveField("DeployedDigest", Equal(deployedDigest)),
 		HaveField("UpdateAvailable", BeFalse()),
 		HaveField("Conditions", ContainElement(And(
-			HaveField("Type", bootcv1alpha1.PoolUpToDate),
+			HaveField("Type", bootcv1alpha2.PoolUpToDate),
 			HaveField("Status", metav1.ConditionTrue),
-			HaveField("Reason", bootcv1alpha1.PoolAllUpdated),
+			HaveField("Reason", bootcv1alpha2.PoolAllUpdated),
 		))),
 	)
 }
@@ -1309,13 +1309,13 @@ func TestRebootTimeoutDegraded(t *testing.T) {
 	// Phase 3: Wait for the node to enter Rebooting. The daemon skips
 	// reconciliation after issuing the reboot, so this state is durable.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Status.Conditions, err
 	}).WithTimeout(5*time.Minute).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.NodeIdle),
+		HaveField("Type", bootcv1alpha2.NodeIdle),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.NodeReasonRebooting),
+		HaveField("Reason", bootcv1alpha2.NodeReasonRebooting),
 	)), "expected node to reach Rebooting state")
 
 	// Phase 4: Power the node off so it never returns from the reboot. This is
@@ -1333,9 +1333,9 @@ func TestRebootTimeoutDegraded(t *testing.T) {
 		WithTimeout(4*time.Minute).Should(And(
 		HaveField("DegradedCount", BeEquivalentTo(1)),
 		HaveField("Conditions", ContainElement(And(
-			HaveField("Type", bootcv1alpha1.PoolDegraded),
+			HaveField("Type", bootcv1alpha2.PoolDegraded),
 			HaveField("Status", metav1.ConditionTrue),
-			HaveField("Reason", bootcv1alpha1.PoolNodeDegraded),
+			HaveField("Reason", bootcv1alpha2.PoolNodeDegraded),
 		))),
 	), "expected pool to report the faulty node as degraded")
 	t.Logf("Pool reported the faulty node %q as degraded", nodeName)
@@ -1378,8 +1378,8 @@ func TestOperatorRestartResilience(t *testing.T) {
 
 	// Phase 3: The managed node must not be disrupted by the operator restart:
 	// it must stay on its current image without rebooting.
-	g.Consistently(func() (*bootcv1alpha1.ImageInfo, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Consistently(func() (*bootcv1alpha2.ImageInfo, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Status.Booted, err
 	}).WithTimeout(30*time.Second).WithPolling(3*time.Second).Should(
@@ -1520,14 +1520,14 @@ func TestMultiNodeRollout(t *testing.T) {
 		// a List is a consistent snapshot at one resourceVersion, whereas
 		// sequential Gets can straddle a slot handoff and assemble a view
 		// in which two nodes hold a slot, a state that never existed.
-		var bnList bootcv1alpha1.BootcNodeList
+		var bnList bootcv1alpha2.BootcNodeList
 		g.Expect(env.Client.List(ctx, &bnList)).To(Succeed())
 
 		inPool := make(map[string]bool, len(nodes))
 		for _, nodeName := range nodes {
 			inPool[nodeName] = true
 		}
-		bns := make([]bootcv1alpha1.BootcNode, 0, len(nodes))
+		bns := make([]bootcv1alpha2.BootcNode, 0, len(nodes))
 		for i := range bnList.Items {
 			if inPool[bnList.Items[i].Name] {
 				bns = append(bns, bnList.Items[i])
@@ -1559,7 +1559,7 @@ func TestMultiNodeRollout(t *testing.T) {
 		for i := range bns {
 			bn := &bns[i]
 			if cond := meta.FindStatusCondition(
-				bn.Status.Conditions, bootcv1alpha1.NodeDegraded,
+				bn.Status.Conditions, bootcv1alpha2.NodeDegraded,
 			); cond != nil && cond.Status == metav1.ConditionTrue {
 				first, seen := degradedSince[bn.Name]
 				switch {
@@ -1579,9 +1579,9 @@ func TestMultiNodeRollout(t *testing.T) {
 		for i := range bns {
 			bn := &bns[i]
 			g.Expect(bn.Status.Conditions).To(ContainElement(And(
-				HaveField("Type", bootcv1alpha1.NodeIdle),
+				HaveField("Type", bootcv1alpha2.NodeIdle),
 				HaveField("Status", metav1.ConditionTrue),
-				HaveField("Reason", bootcv1alpha1.NodeReasonIdle),
+				HaveField("Reason", bootcv1alpha2.NodeReasonIdle),
 			)), "node %s is not Idle yet", bn.Name)
 
 			g.Expect(bn.Status.Booted).NotTo(BeNil())

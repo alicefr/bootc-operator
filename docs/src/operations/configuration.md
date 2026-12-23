@@ -115,7 +115,7 @@ kubectl get bootcoperatorconfigs
 If none exists, edit and apply the sample:
 
 ```shell
-kubectl apply -f config/samples/bootc_v1alpha1_bootcoperatorconfig.yaml
+kubectl apply -f config/samples/bootc_v1alpha2_bootcoperatorconfig.yaml
 kubectl get bootcoperatorconfig cluster -o yaml
 ```
 

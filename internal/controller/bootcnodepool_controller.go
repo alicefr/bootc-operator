@@ -38,7 +38,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/source"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/karpenter"
 	"github.com/bootc-dev/bootc-operator/internal/pullsecret"
 )
@@ -111,8 +111,8 @@ func (r *BootcNodePoolReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	// ctrlBuilder avoids shadowing the imported "sigs.k8s.io/controller-runtime/pkg/builder" package.
 	ctrlBuilder := ctrl.NewControllerManagedBy(mgr).
-		For(&bootcv1alpha1.BootcNodePool{}).
-		Owns(&bootcv1alpha1.BootcNode{}).
+		For(&bootcv1alpha2.BootcNodePool{}).
+		Owns(&bootcv1alpha2.BootcNode{}).
 		Watches(&corev1.Node{}, handler.EnqueueRequestsFromMapFunc(r.mapNodeToPoolRequests), builder.WithPredicates(nodePredicates())).
 		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.mapSecretToPoolRequests)).
 		WatchesRawSource(source.Channel(r.drainCh, &handler.EnqueueRequestForObject{}))
@@ -194,7 +194,7 @@ func (r *BootcNodePoolReconciler) mapNodeClaimToPoolRequests(
 		log.V(1).Info("NodeClaim has no node name yet; skipping event", "claim", claimName)
 		return nil
 	}
-	var bn bootcv1alpha1.BootcNode
+	var bn bootcv1alpha2.BootcNode
 	if err := r.Get(ctx, types.NamespacedName{Name: nodeName}, &bn); err != nil {
 		if !apierrors.IsNotFound(err) {
 			log.Error(err, "Failed to get BootcNode in NodeClaim mapper", "node", nodeName)
@@ -228,7 +228,7 @@ func (r *BootcNodePoolReconciler) mapNodeToPoolRequests(
 	seen := map[types.NamespacedName]bool{}
 
 	// (1) Pools whose selector matches this node's labels.
-	var pools bootcv1alpha1.BootcNodePoolList
+	var pools bootcv1alpha2.BootcNodePoolList
 	if err := r.List(ctx, &pools); err != nil {
 		log.Error(err, "Failed to list BootcNodePools in node mapper")
 		return nil
@@ -251,7 +251,7 @@ func (r *BootcNodePoolReconciler) mapNodeToPoolRequests(
 	}
 
 	// (2) Pool that owns the BootcNode for this node (if any).
-	var bootcNode bootcv1alpha1.BootcNode
+	var bootcNode bootcv1alpha2.BootcNode
 	if err := r.Get(ctx, types.NamespacedName{Name: node.Name}, &bootcNode); err != nil {
 		// No BootcNode for this node — nothing else to enqueue.
 		return requests
@@ -279,7 +279,7 @@ func (r *BootcNodePoolReconciler) mapSecretToPoolRequests(
 	ctx context.Context,
 	obj client.Object,
 ) []reconcile.Request {
-	var pools bootcv1alpha1.BootcNodePoolList
+	var pools bootcv1alpha2.BootcNodePoolList
 	if err := r.List(ctx, &pools, client.MatchingFields{
 		pullsecret.PoolRefIndex: pullsecret.PoolRefIndexValue(obj.GetNamespace(), obj.GetName()),
 	}); err != nil {
@@ -383,7 +383,7 @@ func (r *BootcNodePoolReconciler) Reconcile(
 	log := logf.FromContext(ctx).WithValues("pool", req.Name)
 
 	// Fetch the pool.
-	var pool bootcv1alpha1.BootcNodePool
+	var pool bootcv1alpha2.BootcNodePool
 	if err := r.Get(ctx, req.NamespacedName, &pool); err != nil {
 		if apierrors.IsNotFound(err) {
 			log.Info("Pool deleted, nothing to do")
@@ -420,13 +420,13 @@ func (r *BootcNodePoolReconciler) Reconcile(
 	secretData, err := r.fetchPullSecretData(ctx, &pool)
 	if err != nil {
 		log.Error(err, "Failed to fetch pull secret")
-		setPoolDegraded(&pool, bootcv1alpha1.PoolSecretError, err.Error())
+		setPoolDegraded(&pool, bootcv1alpha2.PoolSecretError, err.Error())
 		if err := r.updatePoolStatus(ctx, &pool, statusOrig, false); err != nil {
 			return ctrl.Result{}, fmt.Errorf("updating pool status: %w", err)
 		}
 		return ctrl.Result{}, nil
 	}
-	clearPoolDegradedReason(&pool, bootcv1alpha1.PoolSecretError)
+	clearPoolDegradedReason(&pool, bootcv1alpha2.PoolSecretError)
 
 	resolveResult, tagTargetChanged, err := r.resolveTargetDigest(
 		ctx,
@@ -458,11 +458,11 @@ func (r *BootcNodePoolReconciler) Reconcile(
 	// Clear stale rollout-path degraded conditions so the checks below
 	// can re-evaluate from scratch. SecretError and TagResolutionError
 	// are managed by their own checks above and must not be cleared here.
-	clearPoolDegradedReason(&pool, bootcv1alpha1.PoolNodeConflict)
-	clearPoolDegradedReason(&pool, bootcv1alpha1.PoolNodeDegraded)
-	clearPoolDegradedReason(&pool, bootcv1alpha1.PoolSoftRebootUnsupported)
-	clearPoolDegradedReason(&pool, bootcv1alpha1.PoolRolloutHalted)
-	clearPoolDegradedReason(&pool, bootcv1alpha1.PoolInvalidSpec)
+	clearPoolDegradedReason(&pool, bootcv1alpha2.PoolNodeConflict)
+	clearPoolDegradedReason(&pool, bootcv1alpha2.PoolNodeDegraded)
+	clearPoolDegradedReason(&pool, bootcv1alpha2.PoolSoftRebootUnsupported)
+	clearPoolDegradedReason(&pool, bootcv1alpha2.PoolRolloutHalted)
+	clearPoolDegradedReason(&pool, bootcv1alpha2.PoolInvalidSpec)
 
 	// Sync pool membership and retrieve BootcNodes we own.
 	ownedBootcNodes, err := r.syncMembership(ctx, &pool)
@@ -509,7 +509,7 @@ func (r *BootcNodePoolReconciler) Reconcile(
 // Kubernetes can complete the deletion.
 func (r *BootcNodePoolReconciler) handlePoolDeletion(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
+	pool *bootcv1alpha2.BootcNodePool,
 ) (ctrl.Result, error) {
 	log := logf.FromContext(ctx).WithValues("pool", pool.Name)
 
@@ -557,7 +557,7 @@ func (r *BootcNodePoolReconciler) handlePoolDeletion(
 // the registry, respecting the re-resolution interval.
 func (r *BootcNodePoolReconciler) resolveTargetDigest(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
+	pool *bootcv1alpha2.BootcNodePool,
 	secretData []byte,
 ) (ctrl.Result, bool, error) {
 	log := logf.FromContext(ctx)
@@ -575,7 +575,7 @@ func (r *BootcNodePoolReconciler) resolveTargetDigest(
 		// Reset the NextTagResolutionTime in case we pass from a tag referenced image to a digested one.
 		// Otherwise, it simply a nop
 		pool.Status.NextTagResolutionTime = nil
-		clearPoolDegradedReason(pool, bootcv1alpha1.PoolTagResolutionError)
+		clearPoolDegradedReason(pool, bootcv1alpha2.PoolTagResolutionError)
 		return ctrl.Result{}, false, nil
 	}
 
@@ -592,14 +592,14 @@ func (r *BootcNodePoolReconciler) resolveTargetDigest(
 	tagTargetChanged := false
 	if err != nil {
 		log.Error(err, "Failed to resolve tag", "ref", pool.Spec.Image.Ref)
-		setPoolDegraded(pool, bootcv1alpha1.PoolTagResolutionError, err.Error())
+		setPoolDegraded(pool, bootcv1alpha2.PoolTagResolutionError, err.Error())
 	} else {
 		tagTargetChanged = pool.Status.TargetDigest != "" && pool.Status.TargetDigest != digest
 		if pool.Status.TargetDigest != digest {
 			log.Info("Resolved tag to new digest", "ref", pool.Spec.Image.Ref, "digest", digest)
 		}
 		pool.Status.TargetDigest = digest
-		clearPoolDegradedReason(pool, bootcv1alpha1.PoolTagResolutionError)
+		clearPoolDegradedReason(pool, bootcv1alpha2.PoolTagResolutionError)
 	}
 
 	next := metav1.NewTime(now.Add(r.TagResolutionInterval))
@@ -638,8 +638,8 @@ func isInvalidSpecError(err error) bool {
 // returns before any event is emitted.
 func (r *BootcNodePoolReconciler) updatePoolStatus(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
-	previous *bootcv1alpha1.BootcNodePoolStatus,
+	pool *bootcv1alpha2.BootcNodePool,
+	previous *bootcv1alpha2.BootcNodePoolStatus,
 	tagTargetChanged bool,
 ) error {
 	if reflect.DeepEqual(pool.Status, *previous) {
@@ -657,11 +657,11 @@ func (r *BootcNodePoolReconciler) updatePoolStatus(
 // returns (Result, nil) so Reconcile stops without requeueing.
 func (r *BootcNodePoolReconciler) setInvalidSpecCondition(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
-	previous *bootcv1alpha1.BootcNodePoolStatus,
+	pool *bootcv1alpha2.BootcNodePool,
+	previous *bootcv1alpha2.BootcNodePoolStatus,
 	specErr error,
 ) (ctrl.Result, error) {
-	setPoolDegraded(pool, bootcv1alpha1.PoolInvalidSpec, specErr.Error())
+	setPoolDegraded(pool, bootcv1alpha2.PoolInvalidSpec, specErr.Error())
 	if err := r.updatePoolStatus(ctx, pool, previous, false); err != nil {
 		return ctrl.Result{}, fmt.Errorf("updating pool status: %w", err)
 	}
@@ -673,8 +673,8 @@ func (r *BootcNodePoolReconciler) setInvalidSpecCondition(
 // the owned BootcNodes after mutations (creates and deletes) are applied.
 func (r *BootcNodePoolReconciler) syncMembership(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
-) (map[string]*bootcv1alpha1.BootcNode, error) {
+	pool *bootcv1alpha2.BootcNodePool,
+) (map[string]*bootcv1alpha2.BootcNode, error) {
 	log := logf.FromContext(ctx).WithValues("pool", pool.Name)
 
 	// List all nodes matching the pool's selector.
@@ -692,7 +692,7 @@ func (r *BootcNodePoolReconciler) syncMembership(
 	if err != nil {
 		return nil, fmt.Errorf("listing BootcNodes: %w", err)
 	}
-	ownedSet := map[string]*bootcv1alpha1.BootcNode{}
+	ownedSet := map[string]*bootcv1alpha2.BootcNode{}
 	for name, bn := range allBootcNodes {
 		if metav1.IsControlledBy(bn, pool) {
 			// XXX: val should probably be a list of nodes instead of a bool
@@ -762,7 +762,7 @@ func (r *BootcNodePoolReconciler) syncMembership(
 			conflictingPools = append(conflictingPools, name)
 		}
 		// Sort so the message is stable across reconciles.
-		setPoolDegraded(pool, bootcv1alpha1.PoolNodeConflict,
+		setPoolDegraded(pool, bootcv1alpha2.PoolNodeConflict,
 			fmt.Sprintf("Node selector overlaps with pool(s): %s",
 				strings.Join(slices.Sorted(slices.Values(conflictingPools)), ", ")))
 	}
@@ -774,7 +774,7 @@ func (r *BootcNodePoolReconciler) syncMembership(
 // nodeSelector.
 func (r *BootcNodePoolReconciler) listMatchingNodes(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
+	pool *bootcv1alpha2.BootcNodePool,
 ) ([]corev1.Node, error) {
 	selector, err := metav1.LabelSelectorAsSelector(pool.Spec.NodeSelector)
 	if err != nil {
@@ -795,13 +795,13 @@ func (r *BootcNodePoolReconciler) listMatchingNodes(
 // listAllBootcNodes returns all BootcNodes keyed by name.
 func (r *BootcNodePoolReconciler) listAllBootcNodes(
 	ctx context.Context,
-) (map[string]*bootcv1alpha1.BootcNode, error) {
-	var bnList bootcv1alpha1.BootcNodeList
+) (map[string]*bootcv1alpha2.BootcNode, error) {
+	var bnList bootcv1alpha2.BootcNodeList
 	if err := r.List(ctx, &bnList); err != nil {
 		return nil, fmt.Errorf("listing BootcNodes: %w", err)
 	}
 
-	all := make(map[string]*bootcv1alpha1.BootcNode, len(bnList.Items))
+	all := make(map[string]*bootcv1alpha2.BootcNode, len(bnList.Items))
 	for i := range bnList.Items {
 		all[bnList.Items[i].Name] = &bnList.Items[i]
 	}
@@ -815,7 +815,7 @@ func (r *BootcNodePoolReconciler) listAllBootcNodes(
 // reference cannot be stored in the aggregated pull secret.
 func (r *BootcNodePoolReconciler) fetchPullSecretData(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
+	pool *bootcv1alpha2.BootcNodePool,
 ) ([]byte, error) {
 	if pool.Spec.PullSecretRef == nil {
 		return nil, nil
@@ -856,8 +856,8 @@ func (r *BootcNodePoolReconciler) fetchPullSecretData(
 // syncBootcNodeSpec updates a BootcNode's spec fields to match the pool.
 func (r *BootcNodePoolReconciler) syncBootcNodeSpec(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
-	bn *bootcv1alpha1.BootcNode,
+	pool *bootcv1alpha2.BootcNodePool,
+	bn *bootcv1alpha2.BootcNode,
 ) error {
 	modified := bn.DeepCopy()
 	desiredImage := desiredImageFromPool(pool)
@@ -867,7 +867,7 @@ func (r *BootcNodePoolReconciler) syncBootcNodeSpec(
 		modified.Spec.DesiredImage = desiredImage
 		// desiredImage changed; reset desired state to Staged to revoke any
 		// pending reboot approval
-		modified.Spec.DesiredImageState = bootcv1alpha1.DesiredImageStateStaged
+		modified.Spec.DesiredImageState = bootcv1alpha2.DesiredImageStateStaged
 		needPatch = true
 	}
 
@@ -893,17 +893,17 @@ func (r *BootcNodePoolReconciler) syncBootcNodeSpec(
 	return nil
 }
 
-func effectiveRebootPolicy(pool *bootcv1alpha1.BootcNodePool) bootcv1alpha1.RebootPolicy {
+func effectiveRebootPolicy(pool *bootcv1alpha2.BootcNodePool) bootcv1alpha2.RebootPolicy {
 	if pool.Spec.Disruption != nil && pool.Spec.Disruption.RebootPolicy != "" {
 		return pool.Spec.Disruption.RebootPolicy
 	}
-	return bootcv1alpha1.RebootPolicyRebootOnly
+	return bootcv1alpha2.RebootPolicyRebootOnly
 }
 
 // desiredImageFromPool constructs the desiredImage pullspec from the
 // pool's image name and resolved targetDigest (e.g.
 // "quay.io/example/myos@sha256:abc123").
-func desiredImageFromPool(pool *bootcv1alpha1.BootcNodePool) string {
+func desiredImageFromPool(pool *bootcv1alpha2.BootcNodePool) string {
 	ref, _ := parseImageRef(pool.Spec.Image.Ref)
 	return reference.TrimNamed(ref).String() + "@" + pool.Status.TargetDigest
 }
@@ -912,16 +912,16 @@ func desiredImageFromPool(pool *bootcv1alpha1.BootcNodePool) string {
 // labels the node as managed.
 func (r *BootcNodePoolReconciler) createBootcNode(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
+	pool *bootcv1alpha2.BootcNodePool,
 	node *corev1.Node,
-) (*bootcv1alpha1.BootcNode, error) {
-	bn := &bootcv1alpha1.BootcNode{
+) (*bootcv1alpha2.BootcNode, error) {
+	bn := &bootcv1alpha2.BootcNode{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: node.Name,
 		},
-		Spec: bootcv1alpha1.BootcNodeSpec{
+		Spec: bootcv1alpha2.BootcNodeSpec{
 			DesiredImage:      desiredImageFromPool(pool),
-			DesiredImageState: bootcv1alpha1.DesiredImageStateStaged,
+			DesiredImageState: bootcv1alpha2.DesiredImageStateStaged,
 		},
 	}
 
@@ -1011,7 +1011,7 @@ func (r *BootcNodePoolReconciler) ensureManagedLabel(
 // removes the managed label, and restores prior cordon state.
 func (r *BootcNodePoolReconciler) removeBootcNode(
 	ctx context.Context,
-	bn *bootcv1alpha1.BootcNode,
+	bn *bootcv1alpha2.BootcNode,
 ) error {
 	// Cancel any active drain goroutine for this node. The goroutine will
 	// exit on its own and send a result on the channel, but since we've
@@ -1069,7 +1069,7 @@ func (r *BootcNodePoolReconciler) removeBootcNode(
 // was-cordoned annotation records that the operator was the one who cordoned it.
 func (r *BootcNodePoolReconciler) restoreNodeState(
 	ctx context.Context,
-	bn *bootcv1alpha1.BootcNode,
+	bn *bootcv1alpha2.BootcNode,
 	node *corev1.Node,
 	prefetchedClaim *karpenter.NodeClaim,
 ) error {
@@ -1153,7 +1153,7 @@ func (r *BootcNodePoolReconciler) restoreNodeState(
 func (r *BootcNodePoolReconciler) restoreNodeClaimState(
 	ctx context.Context,
 	node *corev1.Node,
-	bn *bootcv1alpha1.BootcNode,
+	bn *bootcv1alpha2.BootcNode,
 	prefetchedClaim *karpenter.NodeClaim,
 ) error {
 	log := logf.FromContext(ctx)
@@ -1265,7 +1265,7 @@ func removeOsNotReadyTaint(node *corev1.Node) bool {
 // case). The supplied objects are updated after their respective patches.
 func (r *BootcNodePoolReconciler) removeOsNotReadyTaintAndAnnotation(
 	ctx context.Context,
-	bn *bootcv1alpha1.BootcNode,
+	bn *bootcv1alpha2.BootcNode,
 	node *corev1.Node,
 ) error {
 	log := logf.FromContext(ctx)
@@ -1318,14 +1318,14 @@ func (r *BootcNodePoolReconciler) removeOsNotReadyTaintAndAnnotation(
 // don't coexist with the others in practice, but are included for
 // completeness.
 var poolDegradedPrecedence = map[string]int{
-	bootcv1alpha1.PoolHealthy:               0,
-	bootcv1alpha1.PoolNodeDegraded:          1,
-	bootcv1alpha1.PoolSoftRebootUnsupported: 2,
-	bootcv1alpha1.PoolSecretError:           3,
-	bootcv1alpha1.PoolNodeConflict:          4,
-	bootcv1alpha1.PoolRolloutHalted:         5,
-	bootcv1alpha1.PoolInvalidSpec:           6,
-	bootcv1alpha1.PoolTagResolutionError:    7,
+	bootcv1alpha2.PoolHealthy:               0,
+	bootcv1alpha2.PoolNodeDegraded:          1,
+	bootcv1alpha2.PoolSoftRebootUnsupported: 2,
+	bootcv1alpha2.PoolSecretError:           3,
+	bootcv1alpha2.PoolNodeConflict:          4,
+	bootcv1alpha2.PoolRolloutHalted:         5,
+	bootcv1alpha2.PoolInvalidSpec:           6,
+	bootcv1alpha2.PoolTagResolutionError:    7,
 }
 
 // setPoolDegraded sets the Degraded condition on the pool, but only if the new
@@ -1333,15 +1333,15 @@ var poolDegradedPrecedence = map[string]int{
 // allows message updates (e.g. a new error string for the same reason) without
 // changing LastTransitionTime (SetStatusCondition preserves it when the status
 // is unchanged). Keep poolDegradedPrecedence in sync with the API constants.
-func setPoolDegraded(pool *bootcv1alpha1.BootcNodePool, reason, message string) {
-	current := apimeta.FindStatusCondition(pool.Status.Conditions, bootcv1alpha1.PoolDegraded)
+func setPoolDegraded(pool *bootcv1alpha2.BootcNodePool, reason, message string) {
+	current := apimeta.FindStatusCondition(pool.Status.Conditions, bootcv1alpha2.PoolDegraded)
 	if current != nil && current.Status == metav1.ConditionTrue {
 		if poolDegradedPrecedence[reason] < poolDegradedPrecedence[current.Reason] {
 			return
 		}
 	}
 	apimeta.SetStatusCondition(&pool.Status.Conditions, metav1.Condition{
-		Type:    bootcv1alpha1.PoolDegraded,
+		Type:    bootcv1alpha2.PoolDegraded,
 		Status:  metav1.ConditionTrue,
 		Reason:  reason,
 		Message: message,
@@ -1351,14 +1351,14 @@ func setPoolDegraded(pool *bootcv1alpha1.BootcNodePool, reason, message string) 
 // clearPoolDegradedReason clears the Degraded condition to Healthy, but only
 // if the current reason matches. This allows each check to clear its own
 // degraded reason on success without affecting conditions set by other checks.
-func clearPoolDegradedReason(pool *bootcv1alpha1.BootcNodePool, reason string) {
-	current := apimeta.FindStatusCondition(pool.Status.Conditions, bootcv1alpha1.PoolDegraded)
+func clearPoolDegradedReason(pool *bootcv1alpha2.BootcNodePool, reason string) {
+	current := apimeta.FindStatusCondition(pool.Status.Conditions, bootcv1alpha2.PoolDegraded)
 	if current == nil || current.Status != metav1.ConditionTrue || current.Reason != reason {
 		return
 	}
 	apimeta.SetStatusCondition(&pool.Status.Conditions, metav1.Condition{
-		Type:   bootcv1alpha1.PoolDegraded,
+		Type:   bootcv1alpha2.PoolDegraded,
 		Status: metav1.ConditionFalse,
-		Reason: bootcv1alpha1.PoolHealthy,
+		Reason: bootcv1alpha2.PoolHealthy,
 	})
 }

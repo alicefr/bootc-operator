@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
 
@@ -29,15 +29,15 @@ func TestBuildRolloutState(t *testing.T) {
 	// Classification of each state is tested in TestClassifyNode. This
 	// test focuses more on aggregation: bucketing, slot counting, and
 	// nodeCount.
-	nodes := map[string]*bootcv1alpha1.BootcNode{
+	nodes := map[string]*bootcv1alpha2.BootcNode{
 		"uptodate": testutil.NewBootcNode(
 			"uptodate",
 			desiredImage,
 			testutil.WithBootcNodeBootedDigest(testDigestA),
 			testutil.WithBootcNodeCondition(
-				bootcv1alpha1.NodeIdle,
+				bootcv1alpha2.NodeIdle,
 				metav1.ConditionTrue,
-				bootcv1alpha1.NodeReasonIdle,
+				bootcv1alpha2.NodeReasonIdle,
 			),
 		),
 		"pending": testutil.NewBootcNode(
@@ -45,9 +45,9 @@ func TestBuildRolloutState(t *testing.T) {
 			desiredImage,
 			testutil.WithBootcNodeBootedDigest(otherDigest),
 			testutil.WithBootcNodeCondition(
-				bootcv1alpha1.NodeIdle,
+				bootcv1alpha2.NodeIdle,
 				metav1.ConditionTrue,
-				bootcv1alpha1.NodeReasonIdle,
+				bootcv1alpha2.NodeReasonIdle,
 			),
 		),
 		"staged": testutil.NewBootcNode(
@@ -55,9 +55,9 @@ func TestBuildRolloutState(t *testing.T) {
 			desiredImage,
 			testutil.WithBootcNodeBootedDigest(otherDigest),
 			testutil.WithBootcNodeCondition(
-				bootcv1alpha1.NodeIdle,
+				bootcv1alpha2.NodeIdle,
 				metav1.ConditionFalse,
-				bootcv1alpha1.NodeReasonStaged,
+				bootcv1alpha2.NodeReasonStaged,
 			),
 		),
 		"rebooting-1": testutil.NewBootcNode(
@@ -65,9 +65,9 @@ func TestBuildRolloutState(t *testing.T) {
 			desiredImage,
 			testutil.WithBootcNodeBootedDigest(otherDigest),
 			testutil.WithBootcNodeCondition(
-				bootcv1alpha1.NodeIdle,
+				bootcv1alpha2.NodeIdle,
 				metav1.ConditionFalse,
-				bootcv1alpha1.NodeReasonRebooting,
+				bootcv1alpha2.NodeReasonRebooting,
 			),
 			testutil.WithBootcNodeAnnotation(constants.AnnotationInRebootSlot, ""),
 		),
@@ -76,9 +76,9 @@ func TestBuildRolloutState(t *testing.T) {
 			desiredImage,
 			testutil.WithBootcNodeBootedDigest(otherDigest),
 			testutil.WithBootcNodeCondition(
-				bootcv1alpha1.NodeIdle,
+				bootcv1alpha2.NodeIdle,
 				metav1.ConditionFalse,
-				bootcv1alpha1.NodeReasonRebooting,
+				bootcv1alpha2.NodeReasonRebooting,
 			),
 			testutil.WithBootcNodeAnnotation(constants.AnnotationInRebootSlot, ""),
 		),
@@ -172,7 +172,7 @@ func TestClassifyNode(t *testing.T) {
 
 	idleCond := func(status metav1.ConditionStatus, reason string) metav1.Condition {
 		return metav1.Condition{
-			Type:   bootcv1alpha1.NodeIdle,
+			Type:   bootcv1alpha2.NodeIdle,
 			Status: status,
 			Reason: reason,
 		}
@@ -180,7 +180,7 @@ func TestClassifyNode(t *testing.T) {
 
 	degradedCond := func(status metav1.ConditionStatus, reason string) metav1.Condition {
 		return metav1.Condition{
-			Type:   bootcv1alpha1.NodeDegraded,
+			Type:   bootcv1alpha2.NodeDegraded,
 			Status: status,
 			Reason: reason,
 		}
@@ -196,7 +196,7 @@ func TestClassifyNode(t *testing.T) {
 			name:         "UpToDate: image matches, Idle=True",
 			bootedDigest: desiredDigest,
 			conditions: []metav1.Condition{
-				idleCond(metav1.ConditionTrue, bootcv1alpha1.NodeReasonIdle),
+				idleCond(metav1.ConditionTrue, bootcv1alpha2.NodeReasonIdle),
 			},
 			want: nodeStateUpToDate,
 		},
@@ -204,7 +204,7 @@ func TestClassifyNode(t *testing.T) {
 			name:         "Pending: image differs, Idle=True (daemon hasn't reacted)",
 			bootedDigest: otherDigest,
 			conditions: []metav1.Condition{
-				idleCond(metav1.ConditionTrue, bootcv1alpha1.NodeReasonIdle),
+				idleCond(metav1.ConditionTrue, bootcv1alpha2.NodeReasonIdle),
 			},
 			want: nodeStatePending,
 		},
@@ -224,7 +224,7 @@ func TestClassifyNode(t *testing.T) {
 			name:         "Staging: image differs, Idle=False reason=Staging",
 			bootedDigest: otherDigest,
 			conditions: []metav1.Condition{
-				idleCond(metav1.ConditionFalse, bootcv1alpha1.NodeReasonStaging),
+				idleCond(metav1.ConditionFalse, bootcv1alpha2.NodeReasonStaging),
 			},
 			want: nodeStateStaging,
 		},
@@ -232,7 +232,7 @@ func TestClassifyNode(t *testing.T) {
 			name:         "Staged: image differs, Idle=False reason=Staged",
 			bootedDigest: otherDigest,
 			conditions: []metav1.Condition{
-				idleCond(metav1.ConditionFalse, bootcv1alpha1.NodeReasonStaged),
+				idleCond(metav1.ConditionFalse, bootcv1alpha2.NodeReasonStaged),
 			},
 			want: nodeStateStaged,
 		},
@@ -240,7 +240,7 @@ func TestClassifyNode(t *testing.T) {
 			name:         "Rebooting: image differs, Idle=False reason=Rebooting",
 			bootedDigest: otherDigest,
 			conditions: []metav1.Condition{
-				idleCond(metav1.ConditionFalse, bootcv1alpha1.NodeReasonRebooting),
+				idleCond(metav1.ConditionFalse, bootcv1alpha2.NodeReasonRebooting),
 			},
 			want: nodeStateRebooting,
 		},
@@ -248,8 +248,8 @@ func TestClassifyNode(t *testing.T) {
 			name:         "Staging: Degraded=False does not affect classification",
 			bootedDigest: otherDigest,
 			conditions: []metav1.Condition{
-				idleCond(metav1.ConditionFalse, bootcv1alpha1.NodeReasonStaging),
-				degradedCond(metav1.ConditionFalse, bootcv1alpha1.NodeReasonHealthy),
+				idleCond(metav1.ConditionFalse, bootcv1alpha2.NodeReasonStaging),
+				degradedCond(metav1.ConditionFalse, bootcv1alpha2.NodeReasonHealthy),
 			},
 			want: nodeStateStaging,
 		},
@@ -257,8 +257,8 @@ func TestClassifyNode(t *testing.T) {
 			name:         "Degraded: Degraded=True takes priority over Idle",
 			bootedDigest: desiredDigest,
 			conditions: []metav1.Condition{
-				idleCond(metav1.ConditionTrue, bootcv1alpha1.NodeReasonIdle),
-				degradedCond(metav1.ConditionTrue, bootcv1alpha1.NodeReasonError),
+				idleCond(metav1.ConditionTrue, bootcv1alpha2.NodeReasonIdle),
+				degradedCond(metav1.ConditionTrue, bootcv1alpha2.NodeReasonError),
 			},
 			want: nodeStateDegraded,
 		},
@@ -289,16 +289,16 @@ func TestResolveRebootTimeout(t *testing.T) {
 	secs := func(v int32) *int32 { return &v }
 
 	// Nil rollout / nil field means the timeout is disabled.
-	g.Expect(resolveRebootTimeout(&bootcv1alpha1.BootcNodePool{})).To(Equal(time.Duration(0)))
+	g.Expect(resolveRebootTimeout(&bootcv1alpha2.BootcNodePool{})).To(Equal(time.Duration(0)))
 
-	poolNoField := &bootcv1alpha1.BootcNodePool{
-		Spec: bootcv1alpha1.BootcNodePoolSpec{Rollout: &bootcv1alpha1.RolloutSpec{}},
+	poolNoField := &bootcv1alpha2.BootcNodePool{
+		Spec: bootcv1alpha2.BootcNodePoolSpec{Rollout: &bootcv1alpha2.RolloutSpec{}},
 	}
 	g.Expect(resolveRebootTimeout(poolNoField)).To(Equal(time.Duration(0)))
 
-	pool := &bootcv1alpha1.BootcNodePool{
-		Spec: bootcv1alpha1.BootcNodePoolSpec{
-			Rollout: &bootcv1alpha1.RolloutSpec{RebootTimeoutSeconds: secs(600)},
+	pool := &bootcv1alpha2.BootcNodePool{
+		Spec: bootcv1alpha2.BootcNodePoolSpec{
+			Rollout: &bootcv1alpha2.RolloutSpec{RebootTimeoutSeconds: secs(600)},
 		},
 	}
 	g.Expect(resolveRebootTimeout(pool)).To(Equal(10 * time.Minute))
@@ -308,14 +308,14 @@ func TestRebootTimedOut(t *testing.T) {
 	const desiredImage = testImageDigestRefA
 	now := time.Now()
 
-	rebootingNode := func(transitioned time.Time) *bootcv1alpha1.BootcNode {
+	rebootingNode := func(transitioned time.Time) *bootcv1alpha2.BootcNode {
 		return testutil.NewBootcNode(
 			"n", desiredImage,
 			testutil.WithBootcNodeBootedDigest(testDigestB),
 			testutil.WithBootcNodeConditionAt(
-				bootcv1alpha1.NodeIdle,
+				bootcv1alpha2.NodeIdle,
 				metav1.ConditionFalse,
-				bootcv1alpha1.NodeReasonRebooting,
+				bootcv1alpha2.NodeReasonRebooting,
 				transitioned,
 			),
 		)
@@ -323,7 +323,7 @@ func TestRebootTimedOut(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		node    *bootcv1alpha1.BootcNode
+		node    *bootcv1alpha2.BootcNode
 		timeout time.Duration
 		want    bool
 	}{
@@ -351,9 +351,9 @@ func TestRebootTimedOut(t *testing.T) {
 				"n", desiredImage,
 				testutil.WithBootcNodeBootedDigest(testDigestB),
 				testutil.WithBootcNodeConditionAt(
-					bootcv1alpha1.NodeIdle,
+					bootcv1alpha2.NodeIdle,
 					metav1.ConditionFalse,
-					bootcv1alpha1.NodeReasonStaged,
+					bootcv1alpha2.NodeReasonStaged,
 					now.Add(-1*time.Hour),
 				),
 			),
@@ -384,14 +384,14 @@ func TestApplyRebootTimeouts(t *testing.T) {
 	const desiredImage = testImageDigestRefA
 	now := time.Now()
 
-	rebootingNode := func(name string, transitioned time.Time) *bootcv1alpha1.BootcNode {
+	rebootingNode := func(name string, transitioned time.Time) *bootcv1alpha2.BootcNode {
 		return testutil.NewBootcNode(
 			name, desiredImage,
 			testutil.WithBootcNodeBootedDigest(testDigestB),
 			testutil.WithBootcNodeConditionAt(
-				bootcv1alpha1.NodeIdle,
+				bootcv1alpha2.NodeIdle,
 				metav1.ConditionFalse,
-				bootcv1alpha1.NodeReasonRebooting,
+				bootcv1alpha2.NodeReasonRebooting,
 				transitioned,
 			),
 			testutil.WithBootcNodeAnnotation(constants.AnnotationInRebootSlot, ""),
@@ -403,7 +403,7 @@ func TestApplyRebootTimeouts(t *testing.T) {
 
 		expired := rebootingNode("expired", now.Add(-11*time.Minute))
 		fresh := rebootingNode("fresh", now.Add(-4*time.Minute))
-		rs := &rolloutState{rebooting: []*bootcv1alpha1.BootcNode{expired, fresh}}
+		rs := &rolloutState{rebooting: []*bootcv1alpha2.BootcNode{expired, fresh}}
 
 		requeue := applyRebootTimeouts(rs, 10*time.Minute, now)
 
@@ -423,7 +423,7 @@ func TestApplyRebootTimeouts(t *testing.T) {
 		g := NewWithT(t)
 
 		node := rebootingNode("n", now.Add(-1*time.Hour))
-		rs := &rolloutState{rebooting: []*bootcv1alpha1.BootcNode{node}}
+		rs := &rolloutState{rebooting: []*bootcv1alpha2.BootcNode{node}}
 
 		requeue := applyRebootTimeouts(rs, 0, now)
 
@@ -440,7 +440,7 @@ func TestFindUnhealthySlots(t *testing.T) {
 		oldDigest    = testDigestB
 	)
 
-	slottedNode := func(name, bootedDigest string) *bootcv1alpha1.BootcNode {
+	slottedNode := func(name, bootedDigest string) *bootcv1alpha2.BootcNode {
 		return testutil.NewBootcNode(
 			name, desiredImage,
 			testutil.WithBootcNodeBootedDigest(bootedDigest),
@@ -452,7 +452,7 @@ func TestFindUnhealthySlots(t *testing.T) {
 		g := NewWithT(t)
 		onTarget := slottedNode("on-target", targetDigest)
 		onOld := slottedNode("on-old", oldDigest)
-		rs := &rolloutState{degraded: []*bootcv1alpha1.BootcNode{onTarget, onOld}}
+		rs := &rolloutState{degraded: []*bootcv1alpha2.BootcNode{onTarget, onOld}}
 
 		got := findUnhealthySlots(rs, targetDigest)
 
@@ -465,8 +465,8 @@ func TestFindUnhealthySlots(t *testing.T) {
 		// digest but must still count toward the halt threshold.
 		timedOut := slottedNode("timed-out", oldDigest)
 		rs := &rolloutState{
-			degraded:            []*bootcv1alpha1.BootcNode{timedOut},
-			rebootTimedOutNodes: []*bootcv1alpha1.BootcNode{timedOut},
+			degraded:            []*bootcv1alpha2.BootcNode{timedOut},
+			rebootTimedOutNodes: []*bootcv1alpha2.BootcNode{timedOut},
 		}
 
 		got := findUnhealthySlots(rs, targetDigest)
@@ -477,7 +477,7 @@ func TestFindUnhealthySlots(t *testing.T) {
 	t.Run("upToDate node still in a slot is NotReady", func(t *testing.T) {
 		g := NewWithT(t)
 		notReady := slottedNode("not-ready", targetDigest)
-		rs := &rolloutState{upToDate: []*bootcv1alpha1.BootcNode{notReady}}
+		rs := &rolloutState{upToDate: []*bootcv1alpha2.BootcNode{notReady}}
 
 		got := findUnhealthySlots(rs, targetDigest)
 
@@ -492,8 +492,8 @@ func TestFindUnhealthySlots(t *testing.T) {
 			testutil.WithBootcNodeBootedDigest(oldDigest),
 		)
 		rs := &rolloutState{
-			degraded:            []*bootcv1alpha1.BootcNode{unslotted},
-			rebootTimedOutNodes: []*bootcv1alpha1.BootcNode{unslotted},
+			degraded:            []*bootcv1alpha2.BootcNode{unslotted},
+			rebootTimedOutNodes: []*bootcv1alpha2.BootcNode{unslotted},
 		}
 
 		g.Expect(findUnhealthySlots(rs, targetDigest)).To(BeEmpty())

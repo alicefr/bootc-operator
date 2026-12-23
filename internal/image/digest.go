@@ -7,7 +7,7 @@ package image
 import (
 	"github.com/distribution/reference"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
 // InfoMatchesDigest reports whether the given ImageInfo corresponds
@@ -24,7 +24,7 @@ import (
 // The Image field carries the manifest-list digest (ff63b...) while
 // the Digest field carries the platform-specific content digest
 // (db1b41...). Both must be accepted as a match.
-func InfoMatchesDigest(info *bootcv1alpha1.ImageInfo, digest string) bool {
+func InfoMatchesDigest(info *bootcv1alpha2.ImageInfo, digest string) bool {
 	if info == nil {
 		return false
 	}

@@ -12,7 +12,7 @@ import (
 
 	"github.com/go-logr/logr"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
 // Flag names shared by startup configuration and the component entry points.
@@ -35,7 +35,7 @@ func ExplicitFlags(fs *flag.FlagSet) map[string]bool {
 // Supplied resource fields override CLI values; omitted fields retain CLI values
 // or built-in defaults. Setting Flag.Value directly does not mark CR values as CLI flags.
 // cfg must have been validated by Load.
-func ApplyToFlags(fs *flag.FlagSet, cfg *bootcv1alpha1.BootcOperatorConfig) error {
+func ApplyToFlags(fs *flag.FlagSet, cfg *bootcv1alpha2.BootcOperatorConfig) error {
 	if cfg == nil {
 		return nil
 	}
@@ -86,7 +86,7 @@ func ApplyToFlags(fs *flag.FlagSet, cfg *bootcv1alpha1.BootcOperatorConfig) erro
 // credentials or bootstrap flags. Supported flags are supplied by the component.
 func LogSource(
 	log logr.Logger,
-	cfg *bootcv1alpha1.BootcOperatorConfig,
+	cfg *bootcv1alpha2.BootcOperatorConfig,
 	explicit map[string]bool,
 	flags ...string,
 ) {

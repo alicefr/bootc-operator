@@ -24,7 +24,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/karpenter"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -60,7 +60,7 @@ func (c *patchCountingClient) Patch(
 func newFakeReconciler(objs ...client.Object) (*BootcNodePoolReconciler, *patchCountingClient) {
 	sc := runtime.NewScheme()
 	_ = scheme.AddToScheme(sc)
-	_ = bootcv1alpha1.AddToScheme(sc)
+	_ = bootcv1alpha2.AddToScheme(sc)
 
 	base := fake.NewClientBuilder().
 		WithScheme(sc).
@@ -341,7 +341,7 @@ func TestAssignRebootSlotNodePatchCount(t *testing.T) {
 			}
 
 			// The BootcNode must always have the slot annotation.
-			var finalBN bootcv1alpha1.BootcNode
+			var finalBN bootcv1alpha2.BootcNode
 			g.Expect(counting.Client.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).
 				To(Succeed())
 			g.Expect(finalBN.Annotations).To(HaveKey(constants.AnnotationInRebootSlot))
@@ -426,7 +426,7 @@ func TestKarpenterNodeClaimAnnotationLifecycle(t *testing.T) {
 					g.Expect(duringClaim.GetAnnotations()).NotTo(HaveKey(ann.claimKey))
 				}
 
-				var duringBN bootcv1alpha1.BootcNode
+				var duringBN bootcv1alpha2.BootcNode
 				g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &duringBN)).To(Succeed())
 				if tc.wantOwned {
 					g.Expect(duringBN.Annotations).To(HaveKey(ann.ownershipAnnotation))
@@ -518,7 +518,7 @@ func TestFreeRebootSlotNodeClaimGone(t *testing.T) {
 	g.Expect(finalNode.Spec.Unschedulable).To(BeFalse(), "node should be uncordoned")
 
 	// All slot annotations should be cleared.
-	var finalBN bootcv1alpha1.BootcNode
+	var finalBN bootcv1alpha2.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).To(Succeed())
 	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot))
 	g.Expect(finalBN.Annotations).
@@ -540,9 +540,9 @@ func TestFreeCompletedSlotsReleasesDuringKarpenterTermination(t *testing.T) {
 		testImageDigestRefA,
 		testutil.WithBootcNodeBootedDigest(testDigestA),
 		testutil.WithBootcNodeCondition(
-			bootcv1alpha1.NodeIdle,
+			bootcv1alpha2.NodeIdle,
 			metav1.ConditionTrue,
-			bootcv1alpha1.NodeReasonIdle,
+			bootcv1alpha2.NodeReasonIdle,
 		),
 	)
 	k8sNode := testutil.NewK8sNode("test-node", nil,
@@ -567,10 +567,10 @@ func TestFreeCompletedSlotsReleasesDuringKarpenterTermination(t *testing.T) {
 	r, _ := newFakeReconciler(bn, k8sNode, claim)
 	g.Expect(r.assignRebootSlot(ctx, bn, k8sNode, nil)).To(Succeed())
 
-	var slottedBN bootcv1alpha1.BootcNode
+	var slottedBN bootcv1alpha2.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &slottedBN)).To(Succeed())
 	rs := &rolloutState{
-		upToDate:      []*bootcv1alpha1.BootcNode{&slottedBN},
+		upToDate:      []*bootcv1alpha2.BootcNode{&slottedBN},
 		occupiedSlots: 1,
 	}
 	g.Expect(r.freeCompletedSlots(ctx, rs)).To(Succeed())
@@ -595,9 +595,9 @@ func TestDriveRolloutDefersWhenKarpenterRebootActive(t *testing.T) {
 	bn := testutil.NewBootcNode("staged-node", testImageDigestRefA,
 		testutil.WithBootcNodeBootedDigest(testDigestB),
 		testutil.WithBootcNodeCondition(
-			bootcv1alpha1.NodeIdle,
+			bootcv1alpha2.NodeIdle,
 			metav1.ConditionFalse,
-			bootcv1alpha1.NodeReasonStaged,
+			bootcv1alpha2.NodeReasonStaged,
 		),
 	)
 
@@ -621,14 +621,14 @@ func TestDriveRolloutDefersWhenKarpenterRebootActive(t *testing.T) {
 	pool.Status.TargetDigest = testDigestA
 
 	r, _ := newFakeReconciler(bn, k8sNode, claim)
-	ownedNodes := map[string]*bootcv1alpha1.BootcNode{"staged-node": bn}
+	ownedNodes := map[string]*bootcv1alpha2.BootcNode{"staged-node": bn}
 
 	rs, err := r.driveRollout(ctx, pool, ownedNodes)
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(rs).NotTo(BeNil())
 
 	// The node must not have been assigned a reboot slot.
-	var finalBN bootcv1alpha1.BootcNode
+	var finalBN bootcv1alpha2.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "staged-node"}, &finalBN)).To(Succeed())
 	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot),
 		"slot must not be assigned while Karpenter reboot is active")
@@ -758,7 +758,7 @@ func TestFreeRebootSlotNodePatchCount(t *testing.T) {
 			}
 
 			// Verify slot annotations are cleared from the BootcNode.
-			var finalBN bootcv1alpha1.BootcNode
+			var finalBN bootcv1alpha2.BootcNode
 			g.Expect(counting.Client.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).
 				To(Succeed())
 			g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot))
@@ -983,7 +983,7 @@ func TestAssignRebootSlotAnnotationValueCheck(t *testing.T) {
 			g.Expect(finalNode.Annotations[karpenter.DoNotRepairAnnotationKey]).To(Equal("true"))
 
 			// Ownership annotation on BootcNode.
-			var finalBN bootcv1alpha1.BootcNode
+			var finalBN bootcv1alpha2.BootcNode
 			g.Expect(r.Get(ctx, client.ObjectKey{Name: "test-node"}, &finalBN)).To(Succeed())
 			if tc.wantOwned {
 				g.Expect(finalBN.Annotations).
@@ -1010,9 +1010,9 @@ func TestDriveRolloutDoesNotProtectStaging(t *testing.T) {
 	bn := testutil.NewBootcNode("staging-node", testImageDigestRefA,
 		testutil.WithBootcNodeBootedDigest(testDigestB),
 		testutil.WithBootcNodeCondition(
-			bootcv1alpha1.NodeIdle,
+			bootcv1alpha2.NodeIdle,
 			metav1.ConditionFalse,
-			bootcv1alpha1.NodeReasonStaging,
+			bootcv1alpha2.NodeReasonStaging,
 		),
 	)
 
@@ -1030,7 +1030,7 @@ func TestDriveRolloutDoesNotProtectStaging(t *testing.T) {
 	pool.Status.TargetDigest = testDigestA
 
 	r, _ := newFakeReconciler(bn, k8sNode, claim)
-	ownedNodes := map[string]*bootcv1alpha1.BootcNode{"staging-node": bn}
+	ownedNodes := map[string]*bootcv1alpha2.BootcNode{"staging-node": bn}
 
 	_, err := r.driveRollout(ctx, pool, ownedNodes)
 	g.Expect(err).NotTo(HaveOccurred())
@@ -1051,7 +1051,7 @@ func TestDriveRolloutDoesNotProtectStaging(t *testing.T) {
 		"NodeClaim do-not-disrupt must not be set during staging")
 
 	// The node must not have been assigned a reboot slot (it's still staging).
-	var finalBN bootcv1alpha1.BootcNode
+	var finalBN bootcv1alpha2.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "staging-node"}, &finalBN)).To(Succeed())
 	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot),
 		"slot must not be assigned during staging")
@@ -1074,9 +1074,9 @@ func TestDriveRolloutDefersWhenKarpenterDisruptionActive(t *testing.T) {
 	bn := testutil.NewBootcNode("staged-node", testImageDigestRefA,
 		testutil.WithBootcNodeBootedDigest(testDigestB),
 		testutil.WithBootcNodeCondition(
-			bootcv1alpha1.NodeIdle,
+			bootcv1alpha2.NodeIdle,
 			metav1.ConditionFalse,
-			bootcv1alpha1.NodeReasonStaged,
+			bootcv1alpha2.NodeReasonStaged,
 		),
 	)
 
@@ -1099,14 +1099,14 @@ func TestDriveRolloutDefersWhenKarpenterDisruptionActive(t *testing.T) {
 	pool.Status.TargetDigest = testDigestA
 
 	r, _ := newFakeReconciler(bn, k8sNode, claim)
-	ownedNodes := map[string]*bootcv1alpha1.BootcNode{"staged-node": bn}
+	ownedNodes := map[string]*bootcv1alpha2.BootcNode{"staged-node": bn}
 
 	rs, err := r.driveRollout(ctx, pool, ownedNodes)
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(rs).NotTo(BeNil())
 
 	// The node must not have been assigned a reboot slot.
-	var finalBN bootcv1alpha1.BootcNode
+	var finalBN bootcv1alpha2.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "staged-node"}, &finalBN)).To(Succeed())
 	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot),
 		"slot must not be assigned while Karpenter disruption is active")
@@ -1124,9 +1124,9 @@ func TestDriveRolloutDefersWhenNodeClaimAbsent(t *testing.T) {
 	bn := testutil.NewBootcNode("staged-node", testImageDigestRefA,
 		testutil.WithBootcNodeBootedDigest(testDigestB),
 		testutil.WithBootcNodeCondition(
-			bootcv1alpha1.NodeIdle,
+			bootcv1alpha2.NodeIdle,
 			metav1.ConditionFalse,
-			bootcv1alpha1.NodeReasonStaged,
+			bootcv1alpha2.NodeReasonStaged,
 		),
 	)
 
@@ -1144,14 +1144,14 @@ func TestDriveRolloutDefersWhenNodeClaimAbsent(t *testing.T) {
 	pool.Status.TargetDigest = testDigestA
 
 	r, _ := newFakeReconciler(bn, k8sNode)
-	ownedNodes := map[string]*bootcv1alpha1.BootcNode{"staged-node": bn}
+	ownedNodes := map[string]*bootcv1alpha2.BootcNode{"staged-node": bn}
 
 	rs, err := r.driveRollout(ctx, pool, ownedNodes)
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(rs).NotTo(BeNil())
 
 	// Slot must not have been assigned — the absent NodeClaim is unsafe.
-	var finalBN bootcv1alpha1.BootcNode
+	var finalBN bootcv1alpha2.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "staged-node"}, &finalBN)).To(Succeed())
 	g.Expect(finalBN.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot),
 		"slot must not be assigned when NodeClaim owner is missing")
@@ -1174,9 +1174,9 @@ func TestDriveRolloutKarpenterRequeueFallback(t *testing.T) {
 	bn := testutil.NewBootcNode("staged-node", testImageDigestRefA,
 		testutil.WithBootcNodeBootedDigest(testDigestB),
 		testutil.WithBootcNodeCondition(
-			bootcv1alpha1.NodeIdle,
+			bootcv1alpha2.NodeIdle,
 			metav1.ConditionFalse,
-			bootcv1alpha1.NodeReasonStaged,
+			bootcv1alpha2.NodeReasonStaged,
 		),
 	)
 	k8sNode := testutil.NewK8sNode("staged-node", nil,
@@ -1193,7 +1193,7 @@ func TestDriveRolloutKarpenterRequeueFallback(t *testing.T) {
 	pool.Status.TargetDigest = testDigestA
 
 	r, _ := newFakeReconciler(bn, k8sNode, claim)
-	ownedNodes := map[string]*bootcv1alpha1.BootcNode{"staged-node": bn}
+	ownedNodes := map[string]*bootcv1alpha2.BootcNode{"staged-node": bn}
 
 	rs, err := r.driveRollout(ctx, pool, ownedNodes)
 	g.Expect(err).NotTo(HaveOccurred())
@@ -1206,7 +1206,7 @@ func TestDriveRolloutKarpenterRequeueFallback(t *testing.T) {
 
 func TestOwnedAnnotationHelpers(t *testing.T) {
 	g := NewWithT(t)
-	owner := &bootcv1alpha1.BootcNode{}
+	owner := &bootcv1alpha2.BootcNode{}
 	target := &corev1.Node{}
 	const (
 		ownerKey  = "operator.example.com/owns-annotation"
@@ -1228,7 +1228,7 @@ func TestOwnedAnnotationHelpers(t *testing.T) {
 
 func TestRemoveOwnedAnnotationRequiresOwnership(t *testing.T) {
 	g := NewWithT(t)
-	owner := &bootcv1alpha1.BootcNode{}
+	owner := &bootcv1alpha2.BootcNode{}
 	target := &corev1.Node{ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{
 		"example.com/annotation": "true",
 	}}}
@@ -1244,7 +1244,7 @@ func TestRemoveOwnedAnnotationRequiresOwnership(t *testing.T) {
 
 func TestRemoveOwnedAnnotationRemovesExternallyChangedValue(t *testing.T) {
 	g := NewWithT(t)
-	owner := &bootcv1alpha1.BootcNode{ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{
+	owner := &bootcv1alpha2.BootcNode{ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{
 		"operator.example.com/owns-annotation": "true",
 	}}}
 	target := &corev1.Node{ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{
@@ -1264,13 +1264,13 @@ func TestDriveRolloutSkipsDeferredCandidateToFillAvailableSlot(t *testing.T) {
 	g := NewWithT(t)
 	ctx := context.Background()
 
-	staged := func(name string) *bootcv1alpha1.BootcNode {
+	staged := func(name string) *bootcv1alpha2.BootcNode {
 		return testutil.NewBootcNode(name, testImageDigestRefA,
 			testutil.WithBootcNodeBootedDigest(testDigestB),
 			testutil.WithBootcNodeCondition(
-				bootcv1alpha1.NodeIdle,
+				bootcv1alpha2.NodeIdle,
 				metav1.ConditionFalse,
-				bootcv1alpha1.NodeReasonStaged,
+				bootcv1alpha2.NodeReasonStaged,
 			),
 		)
 	}
@@ -1291,13 +1291,13 @@ func TestDriveRolloutSkipsDeferredCandidateToFillAvailableSlot(t *testing.T) {
 	pool.Status.TargetDigest = testDigestA
 
 	r, _ := newFakeReconciler(first, second, firstNode, secondNode)
-	_, err := r.driveRollout(ctx, pool, map[string]*bootcv1alpha1.BootcNode{
+	_, err := r.driveRollout(ctx, pool, map[string]*bootcv1alpha2.BootcNode{
 		"node-a": first,
 		"node-b": second,
 	})
 	g.Expect(err).NotTo(HaveOccurred())
 
-	var gotFirst, gotSecond bootcv1alpha1.BootcNode
+	var gotFirst, gotSecond bootcv1alpha2.BootcNode
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "node-a"}, &gotFirst)).To(Succeed())
 	g.Expect(r.Get(ctx, client.ObjectKey{Name: "node-b"}, &gotSecond)).To(Succeed())
 	g.Expect(gotFirst.Annotations).NotTo(HaveKey(constants.AnnotationInRebootSlot))

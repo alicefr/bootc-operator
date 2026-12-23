@@ -22,7 +22,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/image"
 	"github.com/bootc-dev/bootc-operator/internal/karpenter"
 )
@@ -40,19 +40,19 @@ const unhealthySlotHaltThreshold = 2
 // pass.
 type rolloutState struct {
 	// nodes are sorted into these buckets
-	upToDate     []*bootcv1alpha1.BootcNode
-	pending      []*bootcv1alpha1.BootcNode
-	staging      []*bootcv1alpha1.BootcNode
-	staged       []*bootcv1alpha1.BootcNode
-	rebooting    []*bootcv1alpha1.BootcNode
-	degraded     []*bootcv1alpha1.BootcNode
-	unclassified []*bootcv1alpha1.BootcNode
+	upToDate     []*bootcv1alpha2.BootcNode
+	pending      []*bootcv1alpha2.BootcNode
+	staging      []*bootcv1alpha2.BootcNode
+	staged       []*bootcv1alpha2.BootcNode
+	rebooting    []*bootcv1alpha2.BootcNode
+	degraded     []*bootcv1alpha2.BootcNode
+	unclassified []*bootcv1alpha2.BootcNode
 
 	// rebootTimedOutNodes are the subset of degraded nodes that got there
 	// by exceeding the reboot timeout (as opposed to a daemon-reported
 	// error). They booted the old digest, so findUnhealthySlots can't
 	// recognize them by digest and relies on this list instead.
-	rebootTimedOutNodes []*bootcv1alpha1.BootcNode
+	rebootTimedOutNodes []*bootcv1alpha2.BootcNode
 
 	// BootcNodes with the in-reboot-slot annotation
 	occupiedSlots int
@@ -79,8 +79,8 @@ func (rs *rolloutState) setRequeueAfter(d time.Duration) {
 // driveRollout is the main function that advances the rollout state machine.
 func (r *BootcNodePoolReconciler) driveRollout(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
-	ownedBootcNodes map[string]*bootcv1alpha1.BootcNode,
+	pool *bootcv1alpha2.BootcNodePool,
+	ownedBootcNodes map[string]*bootcv1alpha2.BootcNode,
 ) (*rolloutState, error) {
 	log := logf.FromContext(ctx)
 
@@ -104,7 +104,7 @@ func (r *BootcNodePoolReconciler) driveRollout(
 	if len(rs.degraded) > 0 {
 		names := nodeNames(rs.degraded)
 		slices.Sort(names)
-		setPoolDegraded(pool, bootcv1alpha1.PoolNodeDegraded,
+		setPoolDegraded(pool, bootcv1alpha2.PoolNodeDegraded,
 			fmt.Sprintf("Degraded nodes: %s", strings.Join(names, ", ")))
 	}
 
@@ -114,14 +114,14 @@ func (r *BootcNodePoolReconciler) driveRollout(
 	// unless the update is applied with --from-downloaded
 	// (https://github.com/bootc-dev/bootc/issues/2741).
 	softRebootBlocked := false
-	if effectiveRebootPolicy(pool) == bootcv1alpha1.RebootPolicyAllowSoftReboot {
+	if effectiveRebootPolicy(pool) == bootcv1alpha2.RebootPolicyAllowSoftReboot {
 		if lacking := nodesLackingFeature(
 			ownedBootcNodes,
-			bootcv1alpha1.BootcFeatureSoftReboot,
-			bootcv1alpha1.BootcFeatureDownloadOnly,
+			bootcv1alpha2.BootcFeatureSoftReboot,
+			bootcv1alpha2.BootcFeatureDownloadOnly,
 		); len(lacking) > 0 {
 			softRebootBlocked = true
-			setPoolDegraded(pool, bootcv1alpha1.PoolSoftRebootUnsupported,
+			setPoolDegraded(pool, bootcv1alpha2.PoolSoftRebootUnsupported,
 				fmt.Sprintf(softRebootUnsupportedMsg, strings.Join(lacking, ", ")))
 		}
 	}
@@ -148,7 +148,7 @@ func (r *BootcNodePoolReconciler) driveRollout(
 		slices.Sort(details)
 		setPoolDegraded(
 			pool,
-			bootcv1alpha1.PoolRolloutHalted,
+			bootcv1alpha2.PoolRolloutHalted,
 			fmt.Sprintf(
 				"Rollout halted: 2+ unhealthy nodes in reboot slots (%s)",
 				strings.Join(details, ", "),
@@ -201,7 +201,7 @@ func (r *BootcNodePoolReconciler) driveRollout(
 	// regardless of available capacity; unslotted candidates consume capacity
 	// only when processCandidate successfully assigns a slot. Returns true only
 	// when the reboot slot is assigned; deferrals return false.
-	processCandidate := func(bn *bootcv1alpha1.BootcNode) (bool, error) {
+	processCandidate := func(bn *bootcv1alpha2.BootcNode) (bool, error) {
 		var node corev1.Node
 		if err := r.Get(ctx, types.NamespacedName{Name: bn.Name}, &node); err != nil {
 			return false, fmt.Errorf("fetching node %s: %w", bn.Name, err)
@@ -295,7 +295,7 @@ func (r *BootcNodePoolReconciler) driveRollout(
 			continue
 		}
 
-		if bn.Spec.DesiredImageState == bootcv1alpha1.DesiredImageStateBooted {
+		if bn.Spec.DesiredImageState == bootcv1alpha2.DesiredImageStateBooted {
 			continue
 		}
 
@@ -347,7 +347,7 @@ func (r *BootcNodePoolReconciler) driveRollout(
 // Karpenter-owned, it is used directly to avoid a redundant API round-trip.
 func (r *BootcNodePoolReconciler) assignRebootSlot(
 	ctx context.Context,
-	bn *bootcv1alpha1.BootcNode,
+	bn *bootcv1alpha2.BootcNode,
 	node *corev1.Node,
 	prefetchedClaim *karpenter.NodeClaim,
 ) error {
@@ -566,7 +566,7 @@ func (r *BootcNodePoolReconciler) freeCompletedSlots(ctx context.Context, rs *ro
 func (r *BootcNodePoolReconciler) freeCompletedSlot(
 	ctx context.Context,
 	rs *rolloutState,
-	bn *bootcv1alpha1.BootcNode,
+	bn *bootcv1alpha2.BootcNode,
 ) error {
 	log := logf.FromContext(ctx)
 	inSlot := metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationInRebootSlot)
@@ -618,7 +618,7 @@ func (r *BootcNodePoolReconciler) freeCompletedSlot(
 // state and removing annotations from the BootcNode.
 func (r *BootcNodePoolReconciler) freeRebootSlot(
 	ctx context.Context,
-	bn *bootcv1alpha1.BootcNode,
+	bn *bootcv1alpha2.BootcNode,
 	node *corev1.Node,
 	prefetchedClaim *karpenter.NodeClaim,
 ) error {
@@ -648,8 +648,8 @@ func (r *BootcNodePoolReconciler) freeRebootSlot(
 // already in progress.
 func (r *BootcNodePoolReconciler) ensureDrain(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
-	bn *bootcv1alpha1.BootcNode,
+	pool *bootcv1alpha2.BootcNodePool,
+	bn *bootcv1alpha2.BootcNode,
 ) {
 	log := logf.FromContext(ctx)
 
@@ -698,7 +698,7 @@ func (r *BootcNodePoolReconciler) ensureDrain(
 		// Re-enqueue the owning pool so the reconciler picks up the
 		// drain result.
 		r.drainCh <- event.GenericEvent{
-			Object: &bootcv1alpha1.BootcNodePool{
+			Object: &bootcv1alpha2.BootcNodePool{
 				ObjectMeta: metav1.ObjectMeta{Name: pool.Name},
 			},
 		}
@@ -710,8 +710,8 @@ func (r *BootcNodePoolReconciler) ensureDrain(
 // BootcNode.
 func (r *BootcNodePoolReconciler) collectDrainResults(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
-	ownedBootcNodes map[string]*bootcv1alpha1.BootcNode,
+	pool *bootcv1alpha2.BootcNodePool,
+	ownedBootcNodes map[string]*bootcv1alpha2.BootcNode,
 ) error {
 	log := logf.FromContext(ctx)
 
@@ -768,7 +768,7 @@ func (r *BootcNodePoolReconciler) collectDrainResults(
 
 		log.Info("Drain completed, setting desiredImageState to Booted", "node", nodeName)
 		modified := bn.DeepCopy()
-		modified.Spec.DesiredImageState = bootcv1alpha1.DesiredImageStateBooted
+		modified.Spec.DesiredImageState = bootcv1alpha2.DesiredImageStateBooted
 		if err := r.Patch(ctx, modified, client.MergeFrom(bn)); err != nil {
 			// The drain result was already consumed, so on retry a
 			// redundant drain will run (completing instantly).
@@ -786,7 +786,7 @@ func (r *BootcNodePoolReconciler) collectDrainResults(
 // reboot slots.
 func buildRolloutState(
 	log logr.Logger,
-	ownedBootcNodes map[string]*bootcv1alpha1.BootcNode,
+	ownedBootcNodes map[string]*bootcv1alpha2.BootcNode,
 ) *rolloutState {
 	rs := &rolloutState{}
 	for _, bn := range ownedBootcNodes {
@@ -818,7 +818,7 @@ func buildRolloutState(
 		case nodeStateDegraded:
 			if cond := apimeta.FindStatusCondition(
 				bn.Status.Conditions,
-				bootcv1alpha1.NodeDegraded,
+				bootcv1alpha2.NodeDegraded,
 			); cond != nil {
 				log.Info("Node is degraded", "node", bn.Name, "message", cond.Message)
 			}
@@ -877,7 +877,7 @@ func findUnhealthySlots(rs *rolloutState, targetDigest string) []unhealthySlot {
 // pool's rollout spec. Defaults to 1 when unset. A value of 0 is allowed and
 // means no reboot slots are available (effectively paused). Returns an
 // invalidSpecError if the value is malformed.
-func resolveMaxUnavailable(pool *bootcv1alpha1.BootcNodePool, nodeCount int) (int, error) {
+func resolveMaxUnavailable(pool *bootcv1alpha2.BootcNodePool, nodeCount int) (int, error) {
 	if pool.Spec.Rollout != nil && pool.Spec.Rollout.Paused {
 		return 0, nil
 	}
@@ -908,9 +908,9 @@ func resolveMaxUnavailable(pool *bootcv1alpha1.BootcNodePool, nodeCount int) (in
 // all nodes, sorting each slice by name; it does not limit the unslotted slice
 // to the currently available reboot slots.
 func partitionSlottedNodes(
-	staged []*bootcv1alpha1.BootcNode,
-) ([]*bootcv1alpha1.BootcNode, []*bootcv1alpha1.BootcNode) {
-	var slotted, unslotted []*bootcv1alpha1.BootcNode
+	staged []*bootcv1alpha2.BootcNode,
+) ([]*bootcv1alpha2.BootcNode, []*bootcv1alpha2.BootcNode) {
+	var slotted, unslotted []*bootcv1alpha2.BootcNode
 
 	for _, bn := range staged {
 		if metav1.HasAnnotation(bn.ObjectMeta, constants.AnnotationInRebootSlot) {
@@ -920,11 +920,11 @@ func partitionSlottedNodes(
 		}
 	}
 
-	slices.SortFunc(slotted, func(a, b *bootcv1alpha1.BootcNode) int {
+	slices.SortFunc(slotted, func(a, b *bootcv1alpha2.BootcNode) int {
 		return strings.Compare(a.Name, b.Name)
 	})
 
-	slices.SortFunc(unslotted, func(a, b *bootcv1alpha1.BootcNode) int {
+	slices.SortFunc(unslotted, func(a, b *bootcv1alpha2.BootcNode) int {
 		return strings.Compare(a.Name, b.Name)
 	})
 
@@ -932,7 +932,7 @@ func partitionSlottedNodes(
 }
 
 // nodeNames returns the names of the given BootcNodes for logging.
-func nodeNames(nodes []*bootcv1alpha1.BootcNode) []string {
+func nodeNames(nodes []*bootcv1alpha2.BootcNode) []string {
 	names := make([]string, len(nodes))
 	for i, n := range nodes {
 		names[i] = n.Name
@@ -989,7 +989,7 @@ func (s nodeState) String() string {
 
 // resolveRebootTimeout returns the configured reboot timeout, or 0 if the
 // timeout is disabled (unset).
-func resolveRebootTimeout(pool *bootcv1alpha1.BootcNodePool) time.Duration {
+func resolveRebootTimeout(pool *bootcv1alpha2.BootcNodePool) time.Duration {
 	if pool.Spec.Rollout == nil || pool.Spec.Rollout.RebootTimeoutSeconds == nil {
 		return 0
 	}
@@ -998,12 +998,12 @@ func resolveRebootTimeout(pool *bootcv1alpha1.BootcNodePool) time.Duration {
 
 // rebootTimedOut reports whether a BootcNode has been in the Rebooting
 // state longer than timeout. A non-positive timeout disables the check.
-func rebootTimedOut(bn *bootcv1alpha1.BootcNode, timeout time.Duration, now time.Time) bool {
+func rebootTimedOut(bn *bootcv1alpha2.BootcNode, timeout time.Duration, now time.Time) bool {
 	if timeout <= 0 {
 		return false
 	}
-	idle := apimeta.FindStatusCondition(bn.Status.Conditions, bootcv1alpha1.NodeIdle)
-	if idle == nil || idle.Reason != bootcv1alpha1.NodeReasonRebooting {
+	idle := apimeta.FindStatusCondition(bn.Status.Conditions, bootcv1alpha2.NodeIdle)
+	if idle == nil || idle.Reason != bootcv1alpha2.NodeReasonRebooting {
 		return false
 	}
 	return now.Sub(idle.LastTransitionTime.Time) > timeout
@@ -1032,7 +1032,7 @@ func applyRebootTimeouts(rs *rolloutState, timeout time.Duration, now time.Time)
 
 		// Schedule a requeue for when this node would time out, so the
 		// timeout fires even without a further Node event.
-		idle := apimeta.FindStatusCondition(bn.Status.Conditions, bootcv1alpha1.NodeIdle)
+		idle := apimeta.FindStatusCondition(bn.Status.Conditions, bootcv1alpha2.NodeIdle)
 		if idle == nil {
 			continue
 		}
@@ -1046,9 +1046,9 @@ func applyRebootTimeouts(rs *rolloutState, timeout time.Duration, now time.Time)
 }
 
 // classifyNode determines the effective state of a BootcNode.
-func classifyNode(bn *bootcv1alpha1.BootcNode) (nodeState, error) {
+func classifyNode(bn *bootcv1alpha2.BootcNode) (nodeState, error) {
 	// Check Degraded first — takes priority over activity state.
-	if apimeta.IsStatusConditionTrue(bn.Status.Conditions, bootcv1alpha1.NodeDegraded) {
+	if apimeta.IsStatusConditionTrue(bn.Status.Conditions, bootcv1alpha2.NodeDegraded) {
 		return nodeStateDegraded, nil
 	}
 
@@ -1083,14 +1083,14 @@ func classifyNode(bn *bootcv1alpha1.BootcNode) (nodeState, error) {
 	// OK, the node isn't yet booting the desired digest. Let's dig into where
 	// it is in the update cycle.
 
-	if apimeta.IsStatusConditionFalse(bn.Status.Conditions, bootcv1alpha1.NodeIdle) {
-		idleCond := apimeta.FindStatusCondition(bn.Status.Conditions, bootcv1alpha1.NodeIdle)
+	if apimeta.IsStatusConditionFalse(bn.Status.Conditions, bootcv1alpha2.NodeIdle) {
+		idleCond := apimeta.FindStatusCondition(bn.Status.Conditions, bootcv1alpha2.NodeIdle)
 		switch idleCond.Reason {
-		case bootcv1alpha1.NodeReasonStaging:
+		case bootcv1alpha2.NodeReasonStaging:
 			return nodeStateStaging, nil
-		case bootcv1alpha1.NodeReasonStaged:
+		case bootcv1alpha2.NodeReasonStaged:
 			return nodeStateStaged, nil
-		case bootcv1alpha1.NodeReasonRebooting:
+		case bootcv1alpha2.NodeReasonRebooting:
 			return nodeStateRebooting, nil
 		}
 	}

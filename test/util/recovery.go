@@ -12,7 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
 // StagePausedUpdate patches pool to targetRef with the rollout paused, then
@@ -26,7 +26,7 @@ func StagePausedUpdate(
 	g gomega.Gomega,
 	ctx context.Context,
 	c client.Client,
-	pool *bootcv1alpha1.BootcNodePool,
+	pool *bootcv1alpha2.BootcNodePool,
 	nodeName, targetRef, targetDigest, originalDigest string,
 ) {
 	t.Helper()
@@ -34,7 +34,7 @@ func StagePausedUpdate(
 	patched := pool.DeepCopy()
 	patched.Spec.Image.Ref = targetRef
 	if patched.Spec.Rollout == nil {
-		patched.Spec.Rollout = &bootcv1alpha1.RolloutSpec{}
+		patched.Spec.Rollout = &bootcv1alpha2.RolloutSpec{}
 	}
 	patched.Spec.Rollout.Paused = true
 	g.Expect(c.Patch(ctx, patched, client.MergeFrom(pool))).To(gomega.Succeed())
@@ -42,17 +42,17 @@ func StagePausedUpdate(
 
 	t.Logf("Patched pool to update image %s (paused)", targetRef)
 
-	g.Eventually(func() (bootcv1alpha1.BootcNodeStatus, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (bootcv1alpha2.BootcNodeStatus, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := c.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return bn.Status, err
 	}).WithTimeout(5*time.Minute).Should(gomega.And(
 		gomega.HaveField("Staged", ImageMatchesDigest(targetDigest)),
 		gomega.HaveField("Booted", ImageMatchesDigest(originalDigest)),
 		gomega.HaveField("Conditions", gomega.ContainElement(gomega.And(
-			gomega.HaveField("Type", bootcv1alpha1.NodeIdle),
+			gomega.HaveField("Type", bootcv1alpha2.NodeIdle),
 			gomega.HaveField("Status", metav1.ConditionFalse),
-			gomega.HaveField("Reason", bootcv1alpha1.NodeReasonStaged),
+			gomega.HaveField("Reason", bootcv1alpha2.NodeReasonStaged),
 		))),
 	), "expected node to stage the update but stay pre-reboot")
 }

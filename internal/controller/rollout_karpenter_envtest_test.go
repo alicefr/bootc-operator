@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/karpenter"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -170,27 +170,27 @@ func TestKarpenterAnnotations(t *testing.T) {
 			g.Expect(k8sClient.Create(ctx, pool)).To(Succeed())
 			t.Cleanup(func() { _ = k8sClient.Delete(ctx, pool) })
 
-			g.Eventually(func() (*bootcv1alpha1.BootcNode, error) {
-				bn := &bootcv1alpha1.BootcNode{}
+			g.Eventually(func() (*bootcv1alpha2.BootcNode, error) {
+				bn := &bootcv1alpha2.BootcNode{}
 				err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, bn)
 				return bn, err
 			}).Should(Not(BeNil()))
 
-			simulateDaemonStatus(g, ctx, nodeName, testDigestA, bootcv1alpha1.NodeReasonStaged)
+			simulateDaemonStatus(g, ctx, nodeName, testDigestA, bootcv1alpha2.NodeReasonStaged)
 
 			// Wait for slot assignment and drain completion.
-			g.Eventually(func() (*bootcv1alpha1.BootcNode, error) {
-				var bn bootcv1alpha1.BootcNode
+			g.Eventually(func() (*bootcv1alpha2.BootcNode, error) {
+				var bn bootcv1alpha2.BootcNode
 				err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 				return &bn, err
 			}).Should(And(
 				HaveField("Annotations", HaveKey(constants.AnnotationInRebootSlot)),
-				HaveField("Spec.DesiredImageState", Equal(bootcv1alpha1.DesiredImageStateBooted)),
+				HaveField("Spec.DesiredImageState", Equal(bootcv1alpha2.DesiredImageStateBooted)),
 			), "BootcNode should have reboot slot and desiredImageState Booted")
 
 			// Assert ownership annotations on BootcNode.
 			g.Eventually(func() (map[string]string, error) {
-				var bn bootcv1alpha1.BootcNode
+				var bn bootcv1alpha2.BootcNode
 				err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 				return bn.Annotations, err
 			}).Should(matchOwnership(tc.bootcNode.repair, tc.bootcNode.disrupt),
@@ -221,12 +221,12 @@ func TestKarpenterAnnotations(t *testing.T) {
 			}
 
 			// Simulate successful reboot and node becoming Ready.
-			simulateDaemonStatus(g, ctx, nodeName, testDigestB, bootcv1alpha1.NodeReasonIdle)
+			simulateDaemonStatus(g, ctx, nodeName, testDigestB, bootcv1alpha2.NodeReasonIdle)
 			setNodeReady(g, ctx, nodeName)
 
 			// Wait for slot to be freed.
 			g.Eventually(func() (map[string]string, error) {
-				var bn bootcv1alpha1.BootcNode
+				var bn bootcv1alpha2.BootcNode
 				err := k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 				return bn.Annotations, err
 			}).Should(And(

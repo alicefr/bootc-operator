@@ -32,7 +32,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/source"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/bootc"
 	"github.com/bootc-dev/bootc-operator/internal/image"
 	"github.com/bootc-dev/bootc-operator/internal/pullsecret"
@@ -81,7 +81,7 @@ func (r *BootcNodeReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	r.stageDone = make(chan event.GenericEvent, 1)
 
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&bootcv1alpha1.BootcNode{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&bootcv1alpha2.BootcNode{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		WatchesRawSource(source.Channel(r.stageDone, &handler.EnqueueRequestForObject{})).
 		WatchesRawSource(source.Channel(r.StatusWatcher.Events, &handler.EnqueueRequestForObject{})).
 		Named("bootcnode").
@@ -103,7 +103,7 @@ func (r *BootcNodeReconciler) Reconcile(
 		return ctrl.Result{}, nil
 	}
 
-	var bn bootcv1alpha1.BootcNode
+	var bn bootcv1alpha2.BootcNode
 	if err := r.Get(ctx, req.NamespacedName, &bn); err != nil {
 		if apierrors.IsNotFound(err) {
 			log.Info("BootcNode not found, waiting for controller to create it")
@@ -116,9 +116,9 @@ func (r *BootcNodeReconciler) Reconcile(
 	bn.Status.ObservedGeneration = bn.Generation
 
 	apimeta.SetStatusCondition(&bn.Status.Conditions, metav1.Condition{
-		Type:               bootcv1alpha1.NodeIdle,
+		Type:               bootcv1alpha2.NodeIdle,
 		Status:             metav1.ConditionTrue,
-		Reason:             bootcv1alpha1.NodeReasonIdle,
+		Reason:             bootcv1alpha2.NodeReasonIdle,
 		ObservedGeneration: bn.Generation,
 	})
 
@@ -126,17 +126,17 @@ func (r *BootcNodeReconciler) Reconcile(
 
 	if res.degradedMsg != "" {
 		apimeta.SetStatusCondition(&bn.Status.Conditions, metav1.Condition{
-			Type:               bootcv1alpha1.NodeDegraded,
+			Type:               bootcv1alpha2.NodeDegraded,
 			Status:             metav1.ConditionTrue,
-			Reason:             bootcv1alpha1.NodeReasonError,
+			Reason:             bootcv1alpha2.NodeReasonError,
 			Message:            res.degradedMsg,
 			ObservedGeneration: bn.Generation,
 		})
 	} else {
 		apimeta.SetStatusCondition(&bn.Status.Conditions, metav1.Condition{
-			Type:               bootcv1alpha1.NodeDegraded,
+			Type:               bootcv1alpha2.NodeDegraded,
 			Status:             metav1.ConditionFalse,
-			Reason:             bootcv1alpha1.NodeReasonHealthy,
+			Reason:             bootcv1alpha2.NodeReasonHealthy,
 			ObservedGeneration: bn.Generation,
 		})
 	}
@@ -173,7 +173,7 @@ type reconcileResult struct {
 	softReboot  bool
 }
 
-func hasFeature(bn *bootcv1alpha1.BootcNode, f bootcv1alpha1.BootcFeature) bool {
+func hasFeature(bn *bootcv1alpha2.BootcNode, f bootcv1alpha2.BootcFeature) bool {
 	return slices.Contains(bn.Status.BootcFeatures, f)
 }
 
@@ -181,9 +181,9 @@ func hasFeature(bn *bootcv1alpha1.BootcNode, f bootcv1alpha1.BootcFeature) bool 
 // update. It also requires DownloadOnly: the soft reboot is only honored when
 // the update is applied with --from-downloaded, bootc ignores --soft-reboot
 // otherwise (https://github.com/bootc-dev/bootc/issues/2741).
-func canSoftReboot(bn *bootcv1alpha1.BootcNode) bool {
-	return hasFeature(bn, bootcv1alpha1.BootcFeatureSoftReboot) &&
-		hasFeature(bn, bootcv1alpha1.BootcFeatureDownloadOnly)
+func canSoftReboot(bn *bootcv1alpha2.BootcNode) bool {
+	return hasFeature(bn, bootcv1alpha2.BootcFeatureSoftReboot) &&
+		hasFeature(bn, bootcv1alpha2.BootcFeatureDownloadOnly)
 }
 
 // reconcileBootcNode defines the result of the reconcile of the bootc nodes. It returns the results for the reconcile,
@@ -191,7 +191,7 @@ func canSoftReboot(bn *bootcv1alpha1.BootcNode) bool {
 // implement an exponential back-off if the staging failed.
 func (r *BootcNodeReconciler) reconcileBootcNode(
 	ctx context.Context,
-	bn *bootcv1alpha1.BootcNode,
+	bn *bootcv1alpha2.BootcNode,
 ) (reconcileResult, error) {
 	log := logf.FromContext(ctx).WithValues("node", r.NodeName)
 
@@ -248,7 +248,7 @@ func (r *BootcNodeReconciler) reconcileBootcNode(
 	var reason string
 	switch action {
 	case actionStage:
-		reason = bootcv1alpha1.NodeReasonStaging
+		reason = bootcv1alpha2.NodeReasonStaging
 		switchCtx, cancel := context.WithCancel(context.Background())
 		r.inflight.acquire(log, desiredImage, cancel)
 		log.Info("Starting staging", "image", desiredImage)
@@ -265,12 +265,12 @@ func (r *BootcNodeReconciler) reconcileBootcNode(
 		)
 
 	case actionAwaitStage:
-		reason = bootcv1alpha1.NodeReasonStaging
+		reason = bootcv1alpha2.NodeReasonStaging
 
 	case actionReboot:
-		reason = bootcv1alpha1.NodeReasonRebooting
+		reason = bootcv1alpha2.NodeReasonRebooting
 		res.needsReboot = true
-		if bn.Spec.RebootPolicy == bootcv1alpha1.RebootPolicyAllowSoftReboot {
+		if bn.Spec.RebootPolicy == bootcv1alpha2.RebootPolicyAllowSoftReboot {
 			if canSoftReboot(bn) {
 				res.softReboot = true
 			} else {
@@ -279,12 +279,12 @@ func (r *BootcNodeReconciler) reconcileBootcNode(
 		}
 
 	case actionAwaitBooted:
-		reason = bootcv1alpha1.NodeReasonStaged
+		reason = bootcv1alpha2.NodeReasonStaged
 		log.Info("Image staged", "image", desiredImage)
 	}
 
 	apimeta.SetStatusCondition(&bn.Status.Conditions, metav1.Condition{
-		Type:               bootcv1alpha1.NodeIdle,
+		Type:               bootcv1alpha2.NodeIdle,
 		Status:             metav1.ConditionFalse,
 		Reason:             reason,
 		ObservedGeneration: bn.Generation,
@@ -377,7 +377,7 @@ func (s *stageOp) run(
 	s.mu.Unlock()
 
 	done <- event.GenericEvent{
-		Object: &bootcv1alpha1.BootcNode{
+		Object: &bootcv1alpha2.BootcNode{
 			ObjectMeta: metav1.ObjectMeta{Name: nodeName},
 		},
 	}
@@ -385,7 +385,7 @@ func (s *stageOp) run(
 
 func (r *BootcNodeReconciler) populateBootcFields(
 	ctx context.Context,
-	bn *bootcv1alpha1.BootcNode,
+	bn *bootcv1alpha2.BootcNode,
 ) error {
 	status, err := r.StatusWatcher.GetStatus(ctx)
 	if err != nil {
@@ -416,13 +416,13 @@ func (r *BootcNodeReconciler) populateBootcFields(
 	return nil
 }
 
-func convertFeatures(f bootc.Features) []bootcv1alpha1.BootcFeature {
-	var out []bootcv1alpha1.BootcFeature
+func convertFeatures(f bootc.Features) []bootcv1alpha2.BootcFeature {
+	var out []bootcv1alpha2.BootcFeature
 	if f.DownloadOnly {
-		out = append(out, bootcv1alpha1.BootcFeatureDownloadOnly)
+		out = append(out, bootcv1alpha2.BootcFeatureDownloadOnly)
 	}
 	if f.SoftReboot {
-		out = append(out, bootcv1alpha1.BootcFeatureSoftReboot)
+		out = append(out, bootcv1alpha2.BootcFeatureSoftReboot)
 	}
 	return out
 }
@@ -439,7 +439,7 @@ const (
 )
 
 func (r *BootcNodeReconciler) classifyAction(
-	bn *bootcv1alpha1.BootcNode,
+	bn *bootcv1alpha2.BootcNode,
 	digested reference.Digested,
 	desiredImage string,
 ) updateAction {
@@ -452,7 +452,7 @@ func (r *BootcNodeReconciler) classifyAction(
 		return actionStage
 	}
 
-	if bn.Spec.DesiredImageState != bootcv1alpha1.DesiredImageStateBooted {
+	if bn.Spec.DesiredImageState != bootcv1alpha2.DesiredImageStateBooted {
 		return actionAwaitBooted
 	}
 
@@ -467,7 +467,7 @@ func (r *BootcNodeReconciler) classifyAction(
 // retried with backoff.
 func (r *BootcNodeReconciler) syncPullSecret(
 	log logr.Logger,
-	bn *bootcv1alpha1.BootcNode,
+	bn *bootcv1alpha2.BootcNode,
 ) {
 	data, err := r.mountedPullSecret(bn.Spec.PullSecretRef)
 	if err != nil {
@@ -487,7 +487,7 @@ func (r *BootcNodeReconciler) syncPullSecret(
 
 // mountedPullSecret returns the mounted pull secret entry for ref, or nil if
 // ref is nil or the entry does not exist.
-func (r *BootcNodeReconciler) mountedPullSecret(ref *bootcv1alpha1.PullSecretRef) ([]byte, error) {
+func (r *BootcNodeReconciler) mountedPullSecret(ref *bootcv1alpha2.PullSecretRef) ([]byte, error) {
 	if ref == nil {
 		return nil, nil
 	}
@@ -558,13 +558,13 @@ func (r *BootcNodeReconciler) writeAuthFile(data []byte) error {
 	return nil
 }
 
-func convertBootEntry(entry *bootc.BootEntry) *bootcv1alpha1.ImageInfo {
+func convertBootEntry(entry *bootc.BootEntry) *bootcv1alpha2.ImageInfo {
 	if entry == nil || entry.Image == nil {
 		return nil
 	}
 	img := entry.Image
 
-	info := &bootcv1alpha1.ImageInfo{
+	info := &bootcv1alpha2.ImageInfo{
 		Image:             img.Image.Image,
 		ImageDigest:       img.ImageDigest,
 		Architecture:      img.Architecture,

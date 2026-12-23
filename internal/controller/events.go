@@ -17,7 +17,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
 const (
@@ -155,8 +155,8 @@ func (n drainStalledNote) Note() string {
 }
 
 func (r *BootcNodePoolReconciler) recordPoolEvents(
-	pool *bootcv1alpha1.BootcNodePool,
-	previous *bootcv1alpha1.BootcNodePoolStatus,
+	pool *bootcv1alpha2.BootcNodePool,
+	previous *bootcv1alpha2.BootcNodePoolStatus,
 	tagTargetChanged bool,
 ) {
 	if tagTargetChanged {
@@ -174,8 +174,8 @@ func (r *BootcNodePoolReconciler) recordPoolEvents(
 		)
 	}
 
-	oldUpToDate := apimeta.FindStatusCondition(previous.Conditions, bootcv1alpha1.PoolUpToDate)
-	newUpToDate := apimeta.FindStatusCondition(pool.Status.Conditions, bootcv1alpha1.PoolUpToDate)
+	oldUpToDate := apimeta.FindStatusCondition(previous.Conditions, bootcv1alpha2.PoolUpToDate)
+	newUpToDate := apimeta.FindStatusCondition(pool.Status.Conditions, bootcv1alpha2.PoolUpToDate)
 	targetChanged := previous.TargetDigest != "" &&
 		previous.TargetDigest != pool.Status.TargetDigest &&
 		pool.Status.TargetDigest != ""
@@ -183,10 +183,10 @@ func (r *BootcNodePoolReconciler) recordPoolEvents(
 		oldUpToDate,
 		newUpToDate,
 		metav1.ConditionFalse,
-		bootcv1alpha1.PoolRolloutInProgress,
+		bootcv1alpha2.PoolRolloutInProgress,
 	) || (targetChanged && newUpToDate != nil &&
 		newUpToDate.Status == metav1.ConditionFalse &&
-		newUpToDate.Reason == bootcv1alpha1.PoolRolloutInProgress)
+		newUpToDate.Reason == bootcv1alpha2.PoolRolloutInProgress)
 	if poolRolloutInProgress {
 		r.recordEvent(
 			pool,
@@ -213,8 +213,8 @@ func (r *BootcNodePoolReconciler) recordPoolEvents(
 		)
 	}
 
-	oldDegraded := apimeta.FindStatusCondition(previous.Conditions, bootcv1alpha1.PoolDegraded)
-	newDegraded := apimeta.FindStatusCondition(pool.Status.Conditions, bootcv1alpha1.PoolDegraded)
+	oldDegraded := apimeta.FindStatusCondition(previous.Conditions, bootcv1alpha2.PoolDegraded)
+	newDegraded := apimeta.FindStatusCondition(pool.Status.Conditions, bootcv1alpha2.PoolDegraded)
 	if degradedConditionChanged(oldDegraded, newDegraded) {
 		r.recordEvent(
 			pool,
@@ -255,8 +255,8 @@ func degradedConditionChanged(previous, current *metav1.Condition) bool {
 // rollout.
 func (r *BootcNodePoolReconciler) recordNodeEvents(
 	ctx context.Context,
-	pool *bootcv1alpha1.BootcNodePool,
-	nodes map[string]*bootcv1alpha1.BootcNode,
+	pool *bootcv1alpha2.BootcNodePool,
+	nodes map[string]*bootcv1alpha2.BootcNode,
 ) {
 	log := logf.FromContext(ctx)
 	for _, node := range nodes {
@@ -300,10 +300,10 @@ func (r *BootcNodePoolReconciler) recordNodeEvents(
 // persisted observation and is used to emit a return-to-idle event only when the
 // node was previously mid-rollout.
 func nodeEvent(
-	node *bootcv1alpha1.BootcNode,
+	node *bootcv1alpha2.BootcNode,
 	previousObservation string,
 ) (observation, reason string, note EventNote) {
-	idle := apimeta.FindStatusCondition(node.Status.Conditions, bootcv1alpha1.NodeIdle)
+	idle := apimeta.FindStatusCondition(node.Status.Conditions, bootcv1alpha2.NodeIdle)
 	if idle == nil {
 		return "", "", nil
 	}
@@ -313,26 +313,26 @@ func nodeEvent(
 		// The node is idle. Only announce it when it just finished a rollout;
 		// otherwise (freshly created or already idle) record the observation
 		// silently so restarts do not emit a spurious event.
-		if idle.Reason == bootcv1alpha1.NodeReasonIdle && isActiveObservation(previousObservation) {
+		if idle.Reason == bootcv1alpha2.NodeReasonIdle && isActiveObservation(previousObservation) {
 			return observation,
-				bootcv1alpha1.NodeReasonIdle,
+				bootcv1alpha2.NodeReasonIdle,
 				nodeIdleNote{Image: node.Spec.DesiredImage}
 		}
 		return observation, "", nil
 	}
 
 	switch idle.Reason {
-	case bootcv1alpha1.NodeReasonStaging:
+	case bootcv1alpha2.NodeReasonStaging:
 		return observation,
-			bootcv1alpha1.NodeReasonStaging,
+			bootcv1alpha2.NodeReasonStaging,
 			nodeStagingNote{Image: node.Spec.DesiredImage}
-	case bootcv1alpha1.NodeReasonStaged:
+	case bootcv1alpha2.NodeReasonStaged:
 		return observation,
-			bootcv1alpha1.NodeReasonStaged,
+			bootcv1alpha2.NodeReasonStaged,
 			nodeStagedNote{Image: node.Spec.DesiredImage}
-	case bootcv1alpha1.NodeReasonRebooting:
+	case bootcv1alpha2.NodeReasonRebooting:
 		return observation,
-			bootcv1alpha1.NodeReasonRebooting,
+			bootcv1alpha2.NodeReasonRebooting,
 			nodeRebootingNote{Image: node.Spec.DesiredImage}
 	default:
 		return observation, "", nil
@@ -347,8 +347,8 @@ func isActiveObservation(observation string) bool {
 }
 
 func (r *BootcNodePoolReconciler) recordDrainFailedEvent(
-	pool *bootcv1alpha1.BootcNodePool,
-	node *bootcv1alpha1.BootcNode,
+	pool *bootcv1alpha2.BootcNodePool,
+	node *bootcv1alpha2.BootcNode,
 	err error,
 ) {
 	r.recordEvent(
@@ -366,11 +366,11 @@ func (r *BootcNodePoolReconciler) recordDrainFailedEvent(
 // existing in-memory drain state is sufficient because drains are restarted
 // after a controller restart.
 func (r *BootcNodePoolReconciler) recordDrainStalls(
-	pool *bootcv1alpha1.BootcNodePool,
-	nodes map[string]*bootcv1alpha1.BootcNode,
+	pool *bootcv1alpha2.BootcNodePool,
+	nodes map[string]*bootcv1alpha2.BootcNode,
 ) time.Duration {
 	now := time.Now()
-	var stalledNodes []*bootcv1alpha1.BootcNode
+	var stalledNodes []*bootcv1alpha2.BootcNode
 	var nextCheck time.Duration
 
 	r.drainsMu.Lock()

@@ -9,7 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
 // PoolRefIndex is the field index on BootcNodePool that maps a pull secret
@@ -25,7 +25,7 @@ func PoolRefIndexValue(namespace, name string) string {
 
 // PoolRefIndexFunc extracts the PoolRefIndex values of a BootcNodePool.
 func PoolRefIndexFunc(obj client.Object) []string {
-	pool, ok := obj.(*bootcv1alpha1.BootcNodePool)
+	pool, ok := obj.(*bootcv1alpha2.BootcNodePool)
 	if !ok || pool.Spec.PullSecretRef == nil {
 		return nil
 	}
@@ -38,7 +38,7 @@ func PoolRefIndexFunc(obj client.Object) []string {
 // starting it, not from the controllers' SetupWithManager. The pool reconciler
 // and the PullSecretAggregator both rely on it.
 func IndexPoolPullSecretRef(ctx context.Context, indexer client.FieldIndexer) error {
-	err := indexer.IndexField(ctx, &bootcv1alpha1.BootcNodePool{}, PoolRefIndex, PoolRefIndexFunc)
+	err := indexer.IndexField(ctx, &bootcv1alpha2.BootcNodePool{}, PoolRefIndex, PoolRefIndexFunc)
 	if err != nil {
 		return fmt.Errorf("indexing BootcNodePool %s: %w", PoolRefIndex, err)
 	}

@@ -6,7 +6,7 @@ import (
 	"context"
 	"testing"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/karpenter"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 	"github.com/distribution/reference"
@@ -72,9 +72,9 @@ func TestMapNodeClaimToPoolRequests(t *testing.T) {
 	pool := testutil.NewPool("pool-a", testImageDigestRefA)
 	pool.UID = types.UID("pool-a-uid")
 	bootcNode := testutil.NewBootcNode("node-a", testImageDigestRefA,
-		func(node *bootcv1alpha1.BootcNode) {
+		func(node *bootcv1alpha2.BootcNode) {
 			node.OwnerReferences = []metav1.OwnerReference{{
-				APIVersion: bootcv1alpha1.GroupVersion.String(),
+				APIVersion: bootcv1alpha2.GroupVersion.String(),
 				Kind:       "BootcNodePool",
 				Name:       pool.Name,
 				UID:        pool.UID,

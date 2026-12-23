@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/bootc-dev/bootc-operator/api/constants"
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
 
@@ -94,32 +94,32 @@ func TestRecordPoolEvents(t *testing.T) {
 	tests := []struct {
 		name       string
 		imageRef   string
-		previous   bootcv1alpha1.BootcNodePoolStatus
-		current    bootcv1alpha1.BootcNodePoolStatus
+		previous   bootcv1alpha2.BootcNodePoolStatus
+		current    bootcv1alpha2.BootcNodePoolStatus
 		tagChanged bool
 		wantEvents []capturedEvent
 	}{
 		{
 			name:     "moving tag retargets active rollout",
 			imageRef: testutil.ImageTaggedRef,
-			previous: bootcv1alpha1.BootcNodePoolStatus{
+			previous: bootcv1alpha2.BootcNodePoolStatus{
 				TargetDigest: testDigestA,
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolUpToDate,
+						bootcv1alpha2.PoolUpToDate,
 						metav1.ConditionFalse,
-						bootcv1alpha1.PoolRolloutInProgress,
+						bootcv1alpha2.PoolRolloutInProgress,
 						"0/1 updated",
 					),
 				},
 			},
-			current: bootcv1alpha1.BootcNodePoolStatus{
+			current: bootcv1alpha2.BootcNodePoolStatus{
 				TargetDigest: testDigestB,
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolUpToDate,
+						bootcv1alpha2.PoolUpToDate,
 						metav1.ConditionFalse,
-						bootcv1alpha1.PoolRolloutInProgress,
+						bootcv1alpha2.PoolRolloutInProgress,
 						"0/1 updated",
 					),
 				},
@@ -150,24 +150,24 @@ func TestRecordPoolEvents(t *testing.T) {
 		{
 			name:     "digest retarget starts a new active rollout",
 			imageRef: testImageDigestRefB,
-			previous: bootcv1alpha1.BootcNodePoolStatus{
+			previous: bootcv1alpha2.BootcNodePoolStatus{
 				TargetDigest: testDigestA,
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolUpToDate,
+						bootcv1alpha2.PoolUpToDate,
 						metav1.ConditionFalse,
-						bootcv1alpha1.PoolRolloutInProgress,
+						bootcv1alpha2.PoolRolloutInProgress,
 						"0/1 updated",
 					),
 				},
 			},
-			current: bootcv1alpha1.BootcNodePoolStatus{
+			current: bootcv1alpha2.BootcNodePoolStatus{
 				TargetDigest: testDigestB,
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolUpToDate,
+						bootcv1alpha2.PoolUpToDate,
 						metav1.ConditionFalse,
-						bootcv1alpha1.PoolRolloutInProgress,
+						bootcv1alpha2.PoolRolloutInProgress,
 						"0/1 updated",
 					),
 				},
@@ -183,24 +183,24 @@ func TestRecordPoolEvents(t *testing.T) {
 		{
 			name:     "rollout starts",
 			imageRef: testImageDigestRefB,
-			previous: bootcv1alpha1.BootcNodePoolStatus{
+			previous: bootcv1alpha2.BootcNodePoolStatus{
 				TargetDigest: testDigestB,
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolUpToDate,
+						bootcv1alpha2.PoolUpToDate,
 						metav1.ConditionTrue,
-						bootcv1alpha1.PoolAllUpdated,
+						bootcv1alpha2.PoolAllUpdated,
 						"",
 					),
 				},
 			},
-			current: bootcv1alpha1.BootcNodePoolStatus{
+			current: bootcv1alpha2.BootcNodePoolStatus{
 				TargetDigest: testDigestB,
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolUpToDate,
+						bootcv1alpha2.PoolUpToDate,
 						metav1.ConditionFalse,
-						bootcv1alpha1.PoolRolloutInProgress,
+						bootcv1alpha2.PoolRolloutInProgress,
 						"0/1 updated",
 					),
 				},
@@ -216,24 +216,24 @@ func TestRecordPoolEvents(t *testing.T) {
 		{
 			name:     "unpausing starts rollout",
 			imageRef: testImageDigestRefB,
-			previous: bootcv1alpha1.BootcNodePoolStatus{
+			previous: bootcv1alpha2.BootcNodePoolStatus{
 				TargetDigest: testDigestB,
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolUpToDate,
+						bootcv1alpha2.PoolUpToDate,
 						metav1.ConditionFalse,
-						bootcv1alpha1.PoolPaused,
+						bootcv1alpha2.PoolPaused,
 						"0/1 updated",
 					),
 				},
 			},
-			current: bootcv1alpha1.BootcNodePoolStatus{
+			current: bootcv1alpha2.BootcNodePoolStatus{
 				TargetDigest: testDigestB,
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolUpToDate,
+						bootcv1alpha2.PoolUpToDate,
 						metav1.ConditionFalse,
-						bootcv1alpha1.PoolRolloutInProgress,
+						bootcv1alpha2.PoolRolloutInProgress,
 						"0/1 updated",
 					),
 				},
@@ -249,24 +249,24 @@ func TestRecordPoolEvents(t *testing.T) {
 		{
 			name:     "rollout completes",
 			imageRef: testImageDigestRefB,
-			previous: bootcv1alpha1.BootcNodePoolStatus{
+			previous: bootcv1alpha2.BootcNodePoolStatus{
 				TargetDigest: testDigestB,
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolUpToDate,
+						bootcv1alpha2.PoolUpToDate,
 						metav1.ConditionFalse,
-						bootcv1alpha1.PoolRolloutInProgress,
+						bootcv1alpha2.PoolRolloutInProgress,
 						"0/1 updated",
 					),
 				},
 			},
-			current: bootcv1alpha1.BootcNodePoolStatus{
+			current: bootcv1alpha2.BootcNodePoolStatus{
 				TargetDigest: testDigestB,
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolUpToDate,
+						bootcv1alpha2.PoolUpToDate,
 						metav1.ConditionTrue,
-						bootcv1alpha1.PoolAllUpdated,
+						bootcv1alpha2.PoolAllUpdated,
 						"",
 					),
 				},
@@ -282,14 +282,14 @@ func TestRecordPoolEvents(t *testing.T) {
 		{
 			name:     "initially up to date is not a completed rollout",
 			imageRef: testImageDigestRefB,
-			previous: bootcv1alpha1.BootcNodePoolStatus{TargetDigest: testDigestB},
-			current: bootcv1alpha1.BootcNodePoolStatus{
+			previous: bootcv1alpha2.BootcNodePoolStatus{TargetDigest: testDigestB},
+			current: bootcv1alpha2.BootcNodePoolStatus{
 				TargetDigest: testDigestB,
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolUpToDate,
+						bootcv1alpha2.PoolUpToDate,
 						metav1.ConditionTrue,
-						bootcv1alpha1.PoolAllUpdated,
+						bootcv1alpha2.PoolAllUpdated,
 						"",
 					),
 				},
@@ -298,22 +298,22 @@ func TestRecordPoolEvents(t *testing.T) {
 		{
 			name:     "pool becomes degraded",
 			imageRef: testImageDigestRefB,
-			previous: bootcv1alpha1.BootcNodePoolStatus{
+			previous: bootcv1alpha2.BootcNodePoolStatus{
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolDegraded,
+						bootcv1alpha2.PoolDegraded,
 						metav1.ConditionFalse,
-						bootcv1alpha1.PoolHealthy,
+						bootcv1alpha2.PoolHealthy,
 						"",
 					),
 				},
 			},
-			current: bootcv1alpha1.BootcNodePoolStatus{
+			current: bootcv1alpha2.BootcNodePoolStatus{
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolDegraded,
+						bootcv1alpha2.PoolDegraded,
 						metav1.ConditionTrue,
-						bootcv1alpha1.PoolInvalidSpec,
+						bootcv1alpha2.PoolInvalidSpec,
 						"invalid maxUnavailable",
 					),
 				},
@@ -321,7 +321,7 @@ func TestRecordPoolEvents(t *testing.T) {
 			wantEvents: []capturedEvent{{
 				regarding: "pool-events",
 				eventType: corev1.EventTypeWarning,
-				reason:    bootcv1alpha1.PoolInvalidSpec,
+				reason:    bootcv1alpha2.PoolInvalidSpec,
 				action:    eventActionPoolDegraded,
 				note:      "invalid maxUnavailable",
 			}},
@@ -329,22 +329,22 @@ func TestRecordPoolEvents(t *testing.T) {
 		{
 			name:     "degraded reason changes",
 			imageRef: testImageDigestRefB,
-			previous: bootcv1alpha1.BootcNodePoolStatus{
+			previous: bootcv1alpha2.BootcNodePoolStatus{
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolDegraded,
+						bootcv1alpha2.PoolDegraded,
 						metav1.ConditionTrue,
-						bootcv1alpha1.PoolNodeConflict,
+						bootcv1alpha2.PoolNodeConflict,
 						"overlapping selector",
 					),
 				},
 			},
-			current: bootcv1alpha1.BootcNodePoolStatus{
+			current: bootcv1alpha2.BootcNodePoolStatus{
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolDegraded,
+						bootcv1alpha2.PoolDegraded,
 						metav1.ConditionTrue,
-						bootcv1alpha1.PoolRolloutHalted,
+						bootcv1alpha2.PoolRolloutHalted,
 						"two unhealthy nodes",
 					),
 				},
@@ -352,7 +352,7 @@ func TestRecordPoolEvents(t *testing.T) {
 			wantEvents: []capturedEvent{{
 				regarding: "pool-events",
 				eventType: corev1.EventTypeWarning,
-				reason:    bootcv1alpha1.PoolRolloutHalted,
+				reason:    bootcv1alpha2.PoolRolloutHalted,
 				action:    eventActionPoolDegraded,
 				note:      "two unhealthy nodes",
 			}},
@@ -360,22 +360,22 @@ func TestRecordPoolEvents(t *testing.T) {
 		{
 			name:     "unchanged degraded state",
 			imageRef: testImageDigestRefB,
-			previous: bootcv1alpha1.BootcNodePoolStatus{
+			previous: bootcv1alpha2.BootcNodePoolStatus{
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolDegraded,
+						bootcv1alpha2.PoolDegraded,
 						metav1.ConditionTrue,
-						bootcv1alpha1.PoolNodeConflict,
+						bootcv1alpha2.PoolNodeConflict,
 						"overlapping selector",
 					),
 				},
 			},
-			current: bootcv1alpha1.BootcNodePoolStatus{
+			current: bootcv1alpha2.BootcNodePoolStatus{
 				Conditions: []metav1.Condition{
 					condition(
-						bootcv1alpha1.PoolDegraded,
+						bootcv1alpha2.PoolDegraded,
 						metav1.ConditionTrue,
-						bootcv1alpha1.PoolNodeConflict,
+						bootcv1alpha2.PoolNodeConflict,
 						"overlapping selector",
 					),
 				},
@@ -415,9 +415,9 @@ func TestResolveTargetDigestDeferredPreservesDegraded(t *testing.T) {
 	origMessage := "dial tcp: lookup registry.example.com: no such host"
 	origTransition := metav1.NewTime(time.Now().Add(-10 * time.Minute))
 	apimeta.SetStatusCondition(&pool.Status.Conditions, metav1.Condition{
-		Type:               bootcv1alpha1.PoolDegraded,
+		Type:               bootcv1alpha2.PoolDegraded,
 		Status:             metav1.ConditionTrue,
-		Reason:             bootcv1alpha1.PoolTagResolutionError,
+		Reason:             bootcv1alpha2.PoolTagResolutionError,
 		Message:            origMessage,
 		LastTransitionTime: origTransition,
 	})
@@ -436,10 +436,10 @@ func TestResolveTargetDigestDeferredPreservesDegraded(t *testing.T) {
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(changed).To(BeFalse())
 	g.Expect(result.RequeueAfter).To(BeNumerically(">", 0))
-	degraded := apimeta.FindStatusCondition(pool.Status.Conditions, bootcv1alpha1.PoolDegraded)
+	degraded := apimeta.FindStatusCondition(pool.Status.Conditions, bootcv1alpha2.PoolDegraded)
 	g.Expect(degraded).NotTo(BeNil())
 	g.Expect(degraded.Status).To(Equal(metav1.ConditionTrue))
-	g.Expect(degraded.Reason).To(Equal(bootcv1alpha1.PoolTagResolutionError))
+	g.Expect(degraded.Reason).To(Equal(bootcv1alpha2.PoolTagResolutionError))
 	g.Expect(degraded.Message).To(Equal(origMessage))
 	g.Expect(degraded.LastTransitionTime).To(Equal(origTransition))
 }
@@ -478,47 +478,47 @@ func TestNodeEvent(t *testing.T) {
 		{
 			name:            "first observed idle does not emit",
 			status:          metav1.ConditionTrue,
-			reason:          bootcv1alpha1.NodeReasonIdle,
+			reason:          bootcv1alpha2.NodeReasonIdle,
 			wantObservation: "True:Idle:" + testImageDigestRefB,
 		},
 		{
 			name:            "idle after rollout emits",
 			status:          metav1.ConditionTrue,
-			reason:          bootcv1alpha1.NodeReasonIdle,
+			reason:          bootcv1alpha2.NodeReasonIdle,
 			previous:        "False:Rebooting:" + testImageDigestRefB,
 			wantObservation: "True:Idle:" + testImageDigestRefB,
-			wantReason:      bootcv1alpha1.NodeReasonIdle,
+			wantReason:      bootcv1alpha2.NodeReasonIdle,
 			wantNote:        "Node is up to date with image " + testImageDigestRefB,
 		},
 		{
 			name:            "idle after idle does not re-emit",
 			status:          metav1.ConditionTrue,
-			reason:          bootcv1alpha1.NodeReasonIdle,
+			reason:          bootcv1alpha2.NodeReasonIdle,
 			previous:        "True:Idle:" + testImageDigestRefB,
 			wantObservation: "True:Idle:" + testImageDigestRefB,
 		},
 		{
 			name:            "staging",
 			status:          metav1.ConditionFalse,
-			reason:          bootcv1alpha1.NodeReasonStaging,
+			reason:          bootcv1alpha2.NodeReasonStaging,
 			wantObservation: "False:Staging:" + testImageDigestRefB,
-			wantReason:      bootcv1alpha1.NodeReasonStaging,
+			wantReason:      bootcv1alpha2.NodeReasonStaging,
 			wantNote:        "Staging image " + testImageDigestRefB,
 		},
 		{
 			name:            "staged",
 			status:          metav1.ConditionFalse,
-			reason:          bootcv1alpha1.NodeReasonStaged,
+			reason:          bootcv1alpha2.NodeReasonStaged,
 			wantObservation: "False:Staged:" + testImageDigestRefB,
-			wantReason:      bootcv1alpha1.NodeReasonStaged,
+			wantReason:      bootcv1alpha2.NodeReasonStaged,
 			wantNote:        "Image " + testImageDigestRefB + " is staged and awaiting reboot",
 		},
 		{
 			name:            "rebooting",
 			status:          metav1.ConditionFalse,
-			reason:          bootcv1alpha1.NodeReasonRebooting,
+			reason:          bootcv1alpha2.NodeReasonRebooting,
 			wantObservation: "False:Rebooting:" + testImageDigestRefB,
-			wantReason:      bootcv1alpha1.NodeReasonRebooting,
+			wantReason:      bootcv1alpha2.NodeReasonRebooting,
 			wantNote:        "Rebooting into image " + testImageDigestRefB,
 		},
 		{
@@ -535,7 +535,7 @@ func TestNodeEvent(t *testing.T) {
 			node := testutil.NewBootcNode(
 				"node-events",
 				testImageDigestRefB,
-				testutil.WithBootcNodeCondition(bootcv1alpha1.NodeIdle, tt.status, tt.reason),
+				testutil.WithBootcNodeCondition(bootcv1alpha2.NodeIdle, tt.status, tt.reason),
 			)
 
 			observation, reason, note := nodeEvent(node, tt.previous)
@@ -568,23 +568,23 @@ func TestRecordNodeEventBeforeMarkerPatch(t *testing.T) {
 		"node-patch-events-worker",
 		testImageDigestRefB,
 		testutil.WithBootcNodeCondition(
-			bootcv1alpha1.NodeIdle,
+			bootcv1alpha2.NodeIdle,
 			metav1.ConditionFalse,
-			bootcv1alpha1.NodeReasonStaging,
+			bootcv1alpha2.NodeReasonStaging,
 		),
 	)
 
 	reconciler.recordNodeEvents(
 		context.Background(),
 		pool,
-		map[string]*bootcv1alpha1.BootcNode{node.Name: node},
+		map[string]*bootcv1alpha2.BootcNode{node.Name: node},
 	)
 
 	g.Expect(recorder.events).To(Equal([]capturedEvent{{
 		regarding: node.Name,
 		related:   pool.Name,
 		eventType: corev1.EventTypeNormal,
-		reason:    bootcv1alpha1.NodeReasonStaging,
+		reason:    bootcv1alpha2.NodeReasonStaging,
 		action:    eventActionNodeUpdate,
 		note:      "Staging image " + testImageDigestRefB,
 	}}))
@@ -696,7 +696,7 @@ func TestRecordDrainStalls(t *testing.T) {
 
 	nextCheck := reconciler.recordDrainStalls(
 		pool,
-		map[string]*bootcv1alpha1.BootcNode{
+		map[string]*bootcv1alpha2.BootcNode{
 			stalledNode.Name: stalledNode,
 			freshNode.Name:   freshNode,
 		},
@@ -721,7 +721,7 @@ func TestRecordDrainStalls(t *testing.T) {
 	// The isStalled marker suppresses duplicate events on later reconciles.
 	reconciler.recordDrainStalls(
 		pool,
-		map[string]*bootcv1alpha1.BootcNode{stalledNode.Name: stalledNode},
+		map[string]*bootcv1alpha2.BootcNode{stalledNode.Name: stalledNode},
 	)
 	g.Expect(recorder.events).To(HaveLen(1))
 }
@@ -780,7 +780,7 @@ func TestRolloutAndNodeEvents(t *testing.T) {
 		_ = k8sClient.Delete(ctx, pool)
 	})
 
-	var bootcNode bootcv1alpha1.BootcNode
+	var bootcNode bootcv1alpha2.BootcNode
 	g.Eventually(func() error {
 		return k8sClient.Get(ctx, client.ObjectKey{Name: nodeName}, &bootcNode)
 	}).Should(Succeed())
@@ -799,15 +799,15 @@ func TestRolloutAndNodeEvents(t *testing.T) {
 		note   string
 	}{
 		{
-			reason: bootcv1alpha1.NodeReasonStaging,
+			reason: bootcv1alpha2.NodeReasonStaging,
 			note:   "Staging image " + testImageDigestRefB,
 		},
 		{
-			reason: bootcv1alpha1.NodeReasonStaged,
+			reason: bootcv1alpha2.NodeReasonStaged,
 			note:   "Image " + testImageDigestRefB + " is staged and awaiting reboot",
 		},
 		{
-			reason: bootcv1alpha1.NodeReasonRebooting,
+			reason: bootcv1alpha2.NodeReasonRebooting,
 			note:   "Rebooting into image " + testImageDigestRefB,
 		},
 	}
@@ -827,7 +827,7 @@ func TestRolloutAndNodeEvents(t *testing.T) {
 		)))
 	}
 
-	simulateDaemonStatus(g, ctx, nodeName, testDigestB, bootcv1alpha1.NodeReasonIdle)
+	simulateDaemonStatus(g, ctx, nodeName, testDigestB, bootcv1alpha2.NodeReasonIdle)
 	g.Eventually(func() ([]eventsv1.Event, error) {
 		return eventsForObject(ctx, "BootcNodePool", poolName, pool.UID)
 	}).Should(ContainElement(And(
@@ -841,7 +841,7 @@ func TestRolloutAndNodeEvents(t *testing.T) {
 		return eventsForObject(ctx, "BootcNode", nodeName, bootcNode.UID)
 	}).Should(ContainElement(And(
 		HaveField("Type", corev1.EventTypeNormal),
-		HaveField("Reason", bootcv1alpha1.NodeReasonIdle),
+		HaveField("Reason", bootcv1alpha2.NodeReasonIdle),
 		HaveField("Action", eventActionNodeUpdate),
 		HaveField("Note", "Node is up to date with image "+testImageDigestRefB),
 		HaveField("Related", And(
@@ -865,10 +865,10 @@ func TestRolloutAndNodeEvents(t *testing.T) {
 		}
 		return counts, nil
 	}, time.Second, pollInterval).Should(Equal(map[string]int{
-		bootcv1alpha1.NodeReasonStaging:   1,
-		bootcv1alpha1.NodeReasonStaged:    1,
-		bootcv1alpha1.NodeReasonRebooting: 1,
-		bootcv1alpha1.NodeReasonIdle:      1,
+		bootcv1alpha2.NodeReasonStaging:   1,
+		bootcv1alpha2.NodeReasonStaged:    1,
+		bootcv1alpha2.NodeReasonRebooting: 1,
+		bootcv1alpha2.NodeReasonIdle:      1,
 	}))
 }
 
@@ -888,7 +888,7 @@ func TestInvalidSpecEmitsWarningEvent(t *testing.T) {
 		return eventsForObject(ctx, "BootcNodePool", pool.Name, pool.UID)
 	}).Should(ContainElement(And(
 		HaveField("Type", "Warning"),
-		HaveField("Reason", bootcv1alpha1.PoolInvalidSpec),
+		HaveField("Reason", bootcv1alpha2.PoolInvalidSpec),
 		HaveField("Action", "PoolDegraded"),
 		HaveField("Note", ContainSubstring("invalid image ref")),
 	)))

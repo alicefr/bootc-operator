@@ -7,7 +7,7 @@ import (
 
 	. "github.com/onsi/gomega"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
 func TestInfoMatchesDigest(t *testing.T) {
@@ -20,7 +20,7 @@ func TestInfoMatchesDigest(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		info   *bootcv1alpha1.ImageInfo
+		info   *bootcv1alpha2.ImageInfo
 		digest string
 		want   bool
 	}{
@@ -32,7 +32,7 @@ func TestInfoMatchesDigest(t *testing.T) {
 		},
 		{
 			name: "matches platform-specific ImageDigest",
-			info: &bootcv1alpha1.ImageInfo{
+			info: &bootcv1alpha2.ImageInfo{
 				Image:       registry + "@" + manifestListDigest,
 				ImageDigest: platformDigest,
 			},
@@ -41,7 +41,7 @@ func TestInfoMatchesDigest(t *testing.T) {
 		},
 		{
 			name: "matches manifest-list digest from pullspec",
-			info: &bootcv1alpha1.ImageInfo{
+			info: &bootcv1alpha2.ImageInfo{
 				Image:       registry + "@" + manifestListDigest,
 				ImageDigest: platformDigest,
 			},
@@ -50,7 +50,7 @@ func TestInfoMatchesDigest(t *testing.T) {
 		},
 		{
 			name: "no match",
-			info: &bootcv1alpha1.ImageInfo{
+			info: &bootcv1alpha2.ImageInfo{
 				Image:       registry + "@" + manifestListDigest,
 				ImageDigest: platformDigest,
 			},
@@ -59,7 +59,7 @@ func TestInfoMatchesDigest(t *testing.T) {
 		},
 		{
 			name: "image without digest (tag only)",
-			info: &bootcv1alpha1.ImageInfo{
+			info: &bootcv1alpha2.ImageInfo{
 				Image:       registry + ":latest",
 				ImageDigest: platformDigest,
 			},
@@ -68,7 +68,7 @@ func TestInfoMatchesDigest(t *testing.T) {
 		},
 		{
 			name: "image without digest matches via ImageDigest",
-			info: &bootcv1alpha1.ImageInfo{
+			info: &bootcv1alpha2.ImageInfo{
 				Image:       registry + ":latest",
 				ImageDigest: platformDigest,
 			},
@@ -77,7 +77,7 @@ func TestInfoMatchesDigest(t *testing.T) {
 		},
 		{
 			name: "invalid image reference",
-			info: &bootcv1alpha1.ImageInfo{
+			info: &bootcv1alpha2.ImageInfo{
 				Image:       ":::invalid",
 				ImageDigest: "sha256:aaa",
 			},
@@ -86,7 +86,7 @@ func TestInfoMatchesDigest(t *testing.T) {
 		},
 		{
 			name: "empty image string falls back to ImageDigest",
-			info: &bootcv1alpha1.ImageInfo{
+			info: &bootcv1alpha2.ImageInfo{
 				Image:       "",
 				ImageDigest: platformDigest,
 			},

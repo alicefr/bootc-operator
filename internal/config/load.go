@@ -17,7 +17,7 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 )
 
 // Bound the bootstrap read without imposing a timeout on the manager's watches.
@@ -29,7 +29,7 @@ func Load(
 	ctx context.Context,
 	restConfig *rest.Config,
 	scheme *runtime.Scheme,
-) (*bootcv1alpha1.BootcOperatorConfig, error) {
+) (*bootcv1alpha2.BootcOperatorConfig, error) {
 	return load(ctx, restConfig, scheme, startupTimeout)
 }
 
@@ -38,13 +38,13 @@ func load(
 	restConfig *rest.Config,
 	scheme *runtime.Scheme,
 	timeout time.Duration,
-) (*bootcv1alpha1.BootcOperatorConfig, error) {
+) (*bootcv1alpha2.BootcOperatorConfig, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	bootstrap := rest.CopyConfig(restConfig)
 	bootstrap.Timeout = timeout
 	// This client only lists our known resource, so API discovery is unnecessary.
-	gv := bootcv1alpha1.GroupVersion
+	gv := bootcv1alpha2.GroupVersion
 	mapper := meta.NewDefaultRESTMapper([]schema.GroupVersion{gv})
 	mapper.AddSpecific(
 		gv.WithKind("BootcOperatorConfig"),
@@ -65,7 +65,7 @@ func load(
 	if err != nil {
 		return nil, fmt.Errorf("create client for BootcOperatorConfig: %w", err)
 	}
-	var configs bootcv1alpha1.BootcOperatorConfigList
+	var configs bootcv1alpha2.BootcOperatorConfigList
 	if err := c.List(ctx, &configs); err != nil {
 		return nil, fmt.Errorf(
 			"list BootcOperatorConfig: ensure the bootcoperatorconfigs CRD is installed, "+
@@ -92,7 +92,7 @@ func load(
 	return cfg, nil
 }
 
-func validate(cfg *bootcv1alpha1.BootcOperatorConfig) error {
+func validate(cfg *bootcv1alpha2.BootcOperatorConfig) error {
 	if cfg.Name == "" {
 		return fmt.Errorf("BootcOperatorConfig list returned an object without a name")
 	}

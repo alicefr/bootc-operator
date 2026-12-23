@@ -19,7 +19,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/test/e2e/e2eutil"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -77,17 +77,17 @@ func TestPullSecretNamespaces(t *testing.T) {
 
 	// Phase 1: the secret exists, but its namespace is not allowed.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := env.Client.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolSecretError),
+		HaveField("Reason", bootcv1alpha2.PoolSecretError),
 		HaveField("Message", ContainSubstring(fmt.Sprintf("%q", deniedNS.Name))),
 	)))
 	g.Consistently(func() bool {
-		var bn bootcv1alpha1.BootcNode
+		var bn bootcv1alpha2.BootcNode
 		err := env.Client.Get(ctx, client.ObjectKey{Name: nodeName}, &bn)
 		return apierrors.IsNotFound(err)
 	}).WithTimeout(10*time.Second).Should(BeTrue(),
@@ -97,7 +97,7 @@ func TestPullSecretNamespaces(t *testing.T) {
 
 	// Phase 2: a secret in the allowed namespace is used to pull the image.
 	modified := pool.DeepCopy()
-	modified.Spec.PullSecretRef = &bootcv1alpha1.PullSecretRef{
+	modified.Spec.PullSecretRef = &bootcv1alpha2.PullSecretRef{
 		Name: allowedSecret.Name, Namespace: allowedSecret.Namespace,
 	}
 	g.Expect(env.Client.Patch(ctx, modified, client.MergeFrom(pool))).To(Succeed())
@@ -182,10 +182,10 @@ func TestOperatorConfigPullSecretNamespaces(t *testing.T) {
 	})
 	cfg := originalConfig.DeepCopy()
 	if cfg == nil {
-		cfg = &bootcv1alpha1.BootcOperatorConfig{ObjectMeta: metav1.ObjectMeta{Name: env.TestID()}}
+		cfg = &bootcv1alpha2.BootcOperatorConfig{ObjectMeta: metav1.ObjectMeta{Name: env.TestID()}}
 	}
 	if cfg.Spec.Controller == nil {
-		cfg.Spec.Controller = &bootcv1alpha1.OperatorControllerConfig{}
+		cfg.Spec.Controller = &bootcv1alpha2.OperatorControllerConfig{}
 	}
 	cfg.Spec.Controller.PullSecretNamespaces = []string{namespaces[0]}
 	g.Expect(restoreOperatorConfig(ctx, env.Client, cfg)).To(Succeed())
@@ -203,23 +203,23 @@ func TestOperatorConfigPullSecretNamespaces(t *testing.T) {
 			Should(MatchError(apierrors.IsNotFound, "IsNotFound"))
 	})
 	conditions := func() ([]metav1.Condition, error) {
-		var got bootcv1alpha1.BootcNodePool
+		var got bootcv1alpha2.BootcNodePool
 		err := env.Client.Get(ctx, client.ObjectKeyFromObject(pool), &got)
 		return got.Status.Conditions, err
 	}
 	g.Eventually(conditions).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolSecretError),
+		HaveField("Reason", bootcv1alpha2.PoolSecretError),
 		HaveField("Message", ContainSubstring(namespaces[1])),
 	)))
 	modified := pool.DeepCopy()
 	modified.Spec.PullSecretRef.Namespace = namespaces[0]
 	g.Expect(env.Client.Patch(ctx, modified, client.MergeFrom(pool))).To(Succeed())
 	g.Eventually(conditions).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.PoolHealthy),
+		HaveField("Reason", bootcv1alpha2.PoolHealthy),
 	)))
 }
 

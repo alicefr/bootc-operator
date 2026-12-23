@@ -11,7 +11,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/karpenter"
 )
 
@@ -50,7 +50,7 @@ func NewDockerConfigSecret(name, namespace string, dockerCfg []byte) *corev1.Sec
 }
 
 // PoolOption configures a BootcNodePool.
-type PoolOption func(*bootcv1alpha1.BootcNodePool)
+type PoolOption func(*bootcv1alpha2.BootcNodePool)
 
 // WorkerLabels returns the conventional worker node label map.
 func WorkerLabels() map[string]string {
@@ -65,13 +65,13 @@ func ControlPlaneLabels() map[string]string {
 // NewPool creates a BootcNodePool with the given name and image ref.
 // A nodeSelector must be provided via WithNodeSelector or
 // WithWorkerSelector. Override fields via functional options.
-func NewPool(name, imageRef string, opts ...PoolOption) *bootcv1alpha1.BootcNodePool {
-	pool := &bootcv1alpha1.BootcNodePool{
+func NewPool(name, imageRef string, opts ...PoolOption) *bootcv1alpha2.BootcNodePool {
+	pool := &bootcv1alpha2.BootcNodePool{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: name,
 		},
-		Spec: bootcv1alpha1.BootcNodePoolSpec{
-			Image: bootcv1alpha1.ImageSpec{
+		Spec: bootcv1alpha2.BootcNodePoolSpec{
+			Image: bootcv1alpha2.ImageSpec{
 				Ref: imageRef,
 			},
 		},
@@ -83,10 +83,10 @@ func NewPool(name, imageRef string, opts ...PoolOption) *bootcv1alpha1.BootcNode
 }
 
 // WithRebootPolicy sets the disruption reboot policy.
-func WithRebootPolicy(p bootcv1alpha1.RebootPolicy) PoolOption {
-	return func(pool *bootcv1alpha1.BootcNodePool) {
+func WithRebootPolicy(p bootcv1alpha2.RebootPolicy) PoolOption {
+	return func(pool *bootcv1alpha2.BootcNodePool) {
 		if pool.Spec.Disruption == nil {
-			pool.Spec.Disruption = &bootcv1alpha1.DisruptionSpec{}
+			pool.Spec.Disruption = &bootcv1alpha2.DisruptionSpec{}
 		}
 		pool.Spec.Disruption.RebootPolicy = p
 	}
@@ -94,8 +94,8 @@ func WithRebootPolicy(p bootcv1alpha1.RebootPolicy) PoolOption {
 
 // WithPullSecret sets the pull secret reference on a pool.
 func WithPullSecret(name, namespace string) PoolOption {
-	return func(pool *bootcv1alpha1.BootcNodePool) {
-		pool.Spec.PullSecretRef = &bootcv1alpha1.PullSecretRef{
+	return func(pool *bootcv1alpha2.BootcNodePool) {
+		pool.Spec.PullSecretRef = &bootcv1alpha2.PullSecretRef{
 			Name:      name,
 			Namespace: namespace,
 		}
@@ -104,9 +104,9 @@ func WithPullSecret(name, namespace string) PoolOption {
 
 // WithMaxUnavailable sets the rollout max unavailable field.
 func WithMaxUnavailable(v intstr.IntOrString) PoolOption {
-	return func(pool *bootcv1alpha1.BootcNodePool) {
+	return func(pool *bootcv1alpha2.BootcNodePool) {
 		if pool.Spec.Rollout == nil {
-			pool.Spec.Rollout = &bootcv1alpha1.RolloutSpec{}
+			pool.Spec.Rollout = &bootcv1alpha2.RolloutSpec{}
 		}
 		pool.Spec.Rollout.MaxUnavailable = &v
 	}
@@ -114,9 +114,9 @@ func WithMaxUnavailable(v intstr.IntOrString) PoolOption {
 
 // WithPaused sets the rollout paused field.
 func WithPaused(paused bool) PoolOption {
-	return func(pool *bootcv1alpha1.BootcNodePool) {
+	return func(pool *bootcv1alpha2.BootcNodePool) {
 		if pool.Spec.Rollout == nil {
-			pool.Spec.Rollout = &bootcv1alpha1.RolloutSpec{}
+			pool.Spec.Rollout = &bootcv1alpha2.RolloutSpec{}
 		}
 		pool.Spec.Rollout.Paused = paused
 	}
@@ -124,9 +124,9 @@ func WithPaused(paused bool) PoolOption {
 
 // WithDrainTimeoutSeconds sets the rollout drain timeout in seconds.
 func WithDrainTimeoutSeconds(seconds int32) PoolOption {
-	return func(pool *bootcv1alpha1.BootcNodePool) {
+	return func(pool *bootcv1alpha2.BootcNodePool) {
 		if pool.Spec.Rollout == nil {
-			pool.Spec.Rollout = &bootcv1alpha1.RolloutSpec{}
+			pool.Spec.Rollout = &bootcv1alpha2.RolloutSpec{}
 		}
 		pool.Spec.Rollout.DrainTimeoutSeconds = &seconds
 	}
@@ -134,9 +134,9 @@ func WithDrainTimeoutSeconds(seconds int32) PoolOption {
 
 // WithRebootTimeoutSeconds sets the rollout reboot timeout in seconds.
 func WithRebootTimeoutSeconds(seconds int32) PoolOption {
-	return func(pool *bootcv1alpha1.BootcNodePool) {
+	return func(pool *bootcv1alpha2.BootcNodePool) {
 		if pool.Spec.Rollout == nil {
-			pool.Spec.Rollout = &bootcv1alpha1.RolloutSpec{}
+			pool.Spec.Rollout = &bootcv1alpha2.RolloutSpec{}
 		}
 		pool.Spec.Rollout.RebootTimeoutSeconds = &seconds
 	}
@@ -144,7 +144,7 @@ func WithRebootTimeoutSeconds(seconds int32) PoolOption {
 
 // WithLabel sets a metadata label on the pool.
 func WithLabel(key, value string) PoolOption {
-	return func(pool *bootcv1alpha1.BootcNodePool) {
+	return func(pool *bootcv1alpha2.BootcNodePool) {
 		if pool.Labels == nil {
 			pool.Labels = make(map[string]string)
 		}
@@ -154,7 +154,7 @@ func WithLabel(key, value string) PoolOption {
 
 // WithNodeSelector sets the nodeSelector on a pool.
 func WithNodeSelector(labels map[string]string) PoolOption {
-	return func(pool *bootcv1alpha1.BootcNodePool) {
+	return func(pool *bootcv1alpha2.BootcNodePool) {
 		pool.Spec.NodeSelector = &metav1.LabelSelector{
 			MatchLabels: labels,
 		}
@@ -168,19 +168,19 @@ func WithWorkerSelector() PoolOption {
 }
 
 // BootcNodeOption configures a BootcNode.
-type BootcNodeOption func(*bootcv1alpha1.BootcNode)
+type BootcNodeOption func(*bootcv1alpha2.BootcNode)
 
 // NewBootcNode creates a BootcNode with the given name and desired image.
 // DesiredImageState defaults to Staged. Override fields via functional
 // options.
-func NewBootcNode(name, desiredImage string, opts ...BootcNodeOption) *bootcv1alpha1.BootcNode {
-	node := &bootcv1alpha1.BootcNode{
+func NewBootcNode(name, desiredImage string, opts ...BootcNodeOption) *bootcv1alpha2.BootcNode {
+	node := &bootcv1alpha2.BootcNode{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: name,
 		},
-		Spec: bootcv1alpha1.BootcNodeSpec{
+		Spec: bootcv1alpha2.BootcNodeSpec{
 			DesiredImage:      desiredImage,
-			DesiredImageState: bootcv1alpha1.DesiredImageStateStaged,
+			DesiredImageState: bootcv1alpha2.DesiredImageStateStaged,
 		},
 	}
 	for _, o := range opts {
@@ -191,8 +191,8 @@ func NewBootcNode(name, desiredImage string, opts ...BootcNodeOption) *bootcv1al
 
 // WithBootcNodeBootedDigest sets the booted image digest in the node's status.
 func WithBootcNodeBootedDigest(digest string) BootcNodeOption {
-	return func(node *bootcv1alpha1.BootcNode) {
-		node.Status.Booted = &bootcv1alpha1.ImageInfo{
+	return func(node *bootcv1alpha2.BootcNode) {
+		node.Status.Booted = &bootcv1alpha2.ImageInfo{
 			ImageDigest: digest,
 		}
 	}
@@ -204,7 +204,7 @@ func WithBootcNodeCondition(
 	status metav1.ConditionStatus,
 	reason string,
 ) BootcNodeOption {
-	return func(node *bootcv1alpha1.BootcNode) {
+	return func(node *bootcv1alpha2.BootcNode) {
 		node.Status.Conditions = append(
 			node.Status.Conditions,
 			metav1.Condition{Type: condType, Status: status, Reason: reason},
@@ -221,7 +221,7 @@ func WithBootcNodeConditionAt(
 	reason string,
 	at time.Time,
 ) BootcNodeOption {
-	return func(node *bootcv1alpha1.BootcNode) {
+	return func(node *bootcv1alpha2.BootcNode) {
 		node.Status.Conditions = append(
 			node.Status.Conditions,
 			metav1.Condition{
@@ -236,7 +236,7 @@ func WithBootcNodeConditionAt(
 
 // WithBootcNodeAnnotation sets a single annotation on the node.
 func WithBootcNodeAnnotation(key, value string) BootcNodeOption {
-	return func(node *bootcv1alpha1.BootcNode) {
+	return func(node *bootcv1alpha2.BootcNode) {
 		if node.Annotations == nil {
 			node.Annotations = make(map[string]string)
 		}
@@ -245,16 +245,16 @@ func WithBootcNodeAnnotation(key, value string) BootcNodeOption {
 }
 
 // WithBootcNodeDesiredImageState overrides the default DesiredImageState on a node.
-func WithBootcNodeDesiredImageState(state bootcv1alpha1.DesiredImageState) BootcNodeOption {
-	return func(node *bootcv1alpha1.BootcNode) {
+func WithBootcNodeDesiredImageState(state bootcv1alpha2.DesiredImageState) BootcNodeOption {
+	return func(node *bootcv1alpha2.BootcNode) {
 		node.Spec.DesiredImageState = state
 	}
 }
 
 // WithBootcNodePullSecret sets the pull secret reference on a node.
 func WithBootcNodePullSecret(name, namespace string) BootcNodeOption {
-	return func(node *bootcv1alpha1.BootcNode) {
-		node.Spec.PullSecretRef = &bootcv1alpha1.PullSecretRef{
+	return func(node *bootcv1alpha2.BootcNode) {
+		node.Spec.PullSecretRef = &bootcv1alpha2.PullSecretRef{
 			Name:      name,
 			Namespace: namespace,
 		}
@@ -262,8 +262,8 @@ func WithBootcNodePullSecret(name, namespace string) BootcNodeOption {
 }
 
 // WithBootcNodeRebootPolicy sets the reboot policy on a BootcNode.
-func WithBootcNodeRebootPolicy(p bootcv1alpha1.RebootPolicy) BootcNodeOption {
-	return func(node *bootcv1alpha1.BootcNode) {
+func WithBootcNodeRebootPolicy(p bootcv1alpha2.RebootPolicy) BootcNodeOption {
+	return func(node *bootcv1alpha2.BootcNode) {
 		node.Spec.RebootPolicy = p
 	}
 }

@@ -16,7 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	"github.com/bootc-dev/bootc-operator/internal/pullsecret"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
@@ -48,11 +48,11 @@ func TestPullSecretRefPropagation(t *testing.T) {
 	g.Expect(k8sClient.Create(ctx, pool)).To(Succeed())
 	t.Cleanup(func() { _ = k8sClient.Delete(ctx, pool) })
 
-	g.Eventually(func() (*bootcv1alpha1.PullSecretRef, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (*bootcv1alpha2.PullSecretRef, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "ps-prop-node"}, &bn)
 		return bn.Spec.PullSecretRef, err
-	}).Should(Equal(&bootcv1alpha1.PullSecretRef{
+	}).Should(Equal(&bootcv1alpha2.PullSecretRef{
 		Name: "ps-prop-secret", Namespace: testutil.OperatorNamespaceName,
 	}))
 }
@@ -76,13 +76,13 @@ func TestPullSecretMissingDegradedAndRecovery(t *testing.T) {
 
 	// Pool should be Degraded/SecretError.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolSecretError),
+		HaveField("Reason", bootcv1alpha2.PoolSecretError),
 	)))
 
 	// BootcNode should NOT be created while the secret is missing.
@@ -90,7 +90,7 @@ func TestPullSecretMissingDegradedAndRecovery(t *testing.T) {
 		return k8sClient.Get(
 			ctx,
 			client.ObjectKey{Name: "ps-missing-node"},
-			&bootcv1alpha1.BootcNode{},
+			&bootcv1alpha2.BootcNode{},
 		)
 	}).ShouldNot(Succeed())
 
@@ -105,13 +105,13 @@ func TestPullSecretMissingDegradedAndRecovery(t *testing.T) {
 	t.Cleanup(func() { _ = k8sClient.Delete(ctx, secret) })
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.PoolHealthy),
+		HaveField("Reason", bootcv1alpha2.PoolHealthy),
 	)))
 }
 
@@ -180,14 +180,14 @@ func TestPullSecretChangesPropagate(t *testing.T) {
 			t.Cleanup(func() { _ = k8sClient.Delete(ctx, pool) })
 
 			conditions := func() ([]metav1.Condition, error) {
-				var p bootcv1alpha1.BootcNodePool
+				var p bootcv1alpha2.BootcNodePool
 				err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 				return p.Status.Conditions, err
 			}
 			g.Eventually(conditions).Should(ContainElement(And(
-				HaveField("Type", bootcv1alpha1.PoolDegraded),
+				HaveField("Type", bootcv1alpha2.PoolDegraded),
 				HaveField("Status", metav1.ConditionTrue),
-				HaveField("Reason", bootcv1alpha1.PoolSecretError),
+				HaveField("Reason", bootcv1alpha2.PoolSecretError),
 			)))
 
 			secret.Data = map[string][]byte{tt.key: []byte(tt.good)}
@@ -198,9 +198,9 @@ func TestPullSecretChangesPropagate(t *testing.T) {
 			}
 
 			g.Eventually(conditions).Should(ContainElement(And(
-				HaveField("Type", bootcv1alpha1.PoolDegraded),
+				HaveField("Type", bootcv1alpha2.PoolDegraded),
 				HaveField("Status", metav1.ConditionFalse),
-				HaveField("Reason", bootcv1alpha1.PoolHealthy),
+				HaveField("Reason", bootcv1alpha2.PoolHealthy),
 			)))
 		})
 	}
@@ -227,14 +227,14 @@ func TestMapSecretToPoolRequests(t *testing.T) {
 		Client: fake.NewClientBuilder().
 			WithScheme(scheme.Scheme).
 			WithObjects(poolA, poolB, other, none).
-			WithIndex(&bootcv1alpha1.BootcNodePool{}, pullsecret.PoolRefIndex, pullsecret.PoolRefIndexFunc).
+			WithIndex(&bootcv1alpha2.BootcNodePool{}, pullsecret.PoolRefIndex, pullsecret.PoolRefIndexFunc).
 			Build(),
 	}
 	secret := func(namespace, name string) *corev1.Secret {
 		return &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name}}
 	}
 
-	request := func(pool *bootcv1alpha1.BootcNodePool) reconcile.Request {
+	request := func(pool *bootcv1alpha2.BootcNodePool) reconcile.Request {
 		return reconcile.Request{NamespacedName: client.ObjectKeyFromObject(pool)}
 	}
 	tests := []struct {
@@ -290,21 +290,21 @@ func TestPullSecretRemovalClearsRef(t *testing.T) {
 	t.Cleanup(func() { _ = k8sClient.Delete(ctx, pool) })
 
 	// Wait for pullSecretRef to be set on BootcNode.
-	g.Eventually(func() (*bootcv1alpha1.PullSecretRef, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (*bootcv1alpha2.PullSecretRef, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "ps-remove-node"}, &bn)
 		return bn.Spec.PullSecretRef, err
 	}).ShouldNot(BeNil())
 
 	// Remove pullSecretRef from pool.
-	var freshPool bootcv1alpha1.BootcNodePool
+	var freshPool bootcv1alpha2.BootcNodePool
 	g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &freshPool)).To(Succeed())
 	freshPool.Spec.PullSecretRef = nil
 	g.Expect(k8sClient.Update(ctx, &freshPool)).To(Succeed())
 
 	// Verify pullSecretRef is cleared on BootcNode.
-	g.Eventually(func() (*bootcv1alpha1.PullSecretRef, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (*bootcv1alpha2.PullSecretRef, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "ps-remove-node"}, &bn)
 		return bn.Spec.PullSecretRef, err
 	}).Should(BeNil())
@@ -349,13 +349,13 @@ func TestPullSecretNamespaceDeniedAndRecovery(t *testing.T) {
 
 	// The secret exists, but its namespace is not in the allowlist.
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolSecretError),
+		HaveField("Reason", bootcv1alpha2.PoolSecretError),
 		HaveField("Message", ContainSubstring(`"ps-denied-ns"`)),
 	)))
 
@@ -363,7 +363,7 @@ func TestPullSecretNamespaceDeniedAndRecovery(t *testing.T) {
 		return k8sClient.Get(
 			ctx,
 			client.ObjectKey{Name: "ps-denied-node"},
-			&bootcv1alpha1.BootcNode{},
+			&bootcv1alpha2.BootcNode{},
 		)
 	}, "2s", pollInterval).ShouldNot(Succeed())
 
@@ -377,7 +377,7 @@ func TestPullSecretNamespaceDeniedAndRecovery(t *testing.T) {
 	t.Cleanup(func() { _ = k8sClient.Delete(ctx, allowedSecret) })
 
 	g.Eventually(func() error {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		if err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &p); err != nil {
 			return err
 		}
@@ -386,20 +386,20 @@ func TestPullSecretNamespaceDeniedAndRecovery(t *testing.T) {
 	}).Should(Succeed())
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionFalse),
-		HaveField("Reason", bootcv1alpha1.PoolHealthy),
+		HaveField("Reason", bootcv1alpha2.PoolHealthy),
 	)))
 
-	g.Eventually(func() (*bootcv1alpha1.PullSecretRef, error) {
-		var bn bootcv1alpha1.BootcNode
+	g.Eventually(func() (*bootcv1alpha2.PullSecretRef, error) {
+		var bn bootcv1alpha2.BootcNode
 		err := k8sClient.Get(ctx, client.ObjectKey{Name: "ps-denied-node"}, &bn)
 		return bn.Spec.PullSecretRef, err
-	}).Should(Equal(&bootcv1alpha1.PullSecretRef{
+	}).Should(Equal(&bootcv1alpha2.PullSecretRef{
 		Name: "ps-denied-secret", Namespace: testutil.OperatorNamespaceName,
 	}))
 }
@@ -426,13 +426,13 @@ func TestPullSecretNameTooLong(t *testing.T) {
 	t.Cleanup(func() { _ = k8sClient.Delete(ctx, pool) })
 
 	g.Eventually(func() ([]metav1.Condition, error) {
-		var p bootcv1alpha1.BootcNodePool
+		var p bootcv1alpha2.BootcNodePool
 		err := k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), &p)
 		return p.Status.Conditions, err
 	}).Should(ContainElement(And(
-		HaveField("Type", bootcv1alpha1.PoolDegraded),
+		HaveField("Type", bootcv1alpha2.PoolDegraded),
 		HaveField("Status", metav1.ConditionTrue),
-		HaveField("Reason", bootcv1alpha1.PoolSecretError),
+		HaveField("Reason", bootcv1alpha2.PoolSecretError),
 		HaveField("Message", ContainSubstring("key name too long")),
 	)))
 }

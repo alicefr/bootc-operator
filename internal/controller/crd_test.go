@@ -12,7 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	bootcv1alpha1 "github.com/bootc-dev/bootc-operator/api/v1alpha1"
+	bootcv1alpha2 "github.com/bootc-dev/bootc-operator/api/v1alpha2"
 	testutil "github.com/bootc-dev/bootc-operator/test/util"
 )
 
@@ -35,7 +35,7 @@ func TestBootcNodePoolCRD(t *testing.T) {
 
 	pool := testutil.NewPool("workers", testImageTaggedRef,
 		testutil.WithWorkerSelector(),
-		testutil.WithRebootPolicy(bootcv1alpha1.RebootPolicyAllowSoftReboot),
+		testutil.WithRebootPolicy(bootcv1alpha2.RebootPolicyAllowSoftReboot),
 		testutil.WithPullSecret(testSecretName, testSecretNS),
 	)
 
@@ -52,7 +52,7 @@ func TestBootcNodePoolCRD(t *testing.T) {
 	// Retrieve and verify spec round-trips. We set all defaulted
 	// fields explicitly (RebootPolicy), so the input and output specs
 	// should match exactly.
-	got := &bootcv1alpha1.BootcNodePool{}
+	got := &bootcv1alpha2.BootcNodePool{}
 	g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(pool), got)).To(Succeed())
 	g.Expect(got.Spec).To(Equal(wantSpec))
 }
@@ -63,7 +63,7 @@ func TestBootcNodeCRD(t *testing.T) {
 
 	node := testutil.NewBootcNode("worker-1", testImageDigestRefA,
 		testutil.WithBootcNodePullSecret(testSecretName, testSecretNS),
-		testutil.WithBootcNodeRebootPolicy(bootcv1alpha1.RebootPolicyAllowSoftReboot),
+		testutil.WithBootcNodeRebootPolicy(bootcv1alpha2.RebootPolicyAllowSoftReboot),
 	)
 
 	// Save the spec before Create, which mutates node in-place.
@@ -77,7 +77,7 @@ func TestBootcNodeCRD(t *testing.T) {
 
 	// Retrieve and verify spec round-trips. BootcNodeSpec has no
 	// defaulted fields, so the input and output should match exactly.
-	got := &bootcv1alpha1.BootcNode{}
+	got := &bootcv1alpha2.BootcNode{}
 	g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(node), got)).To(Succeed())
 	g.Expect(got.Spec).To(Equal(wantSpec))
 
@@ -85,9 +85,9 @@ func TestBootcNodeCRD(t *testing.T) {
 	// precision the API server stores so we can just `Equal` the whole thing.
 	now := metav1.NewTime(time.Now().UTC().Truncate(time.Second))
 	ts := metav1.NewTime(time.Date(2026, 3, 20, 12, 0, 0, 0, time.UTC))
-	got.Status = bootcv1alpha1.BootcNodeStatus{
+	got.Status = bootcv1alpha2.BootcNodeStatus{
 		ObservedGeneration: got.Generation,
-		Booted: &bootcv1alpha1.ImageInfo{
+		Booted: &bootcv1alpha2.ImageInfo{
 			Image:             testImageDigestRefB,
 			ImageDigest:       testDigestB,
 			Version:           "9.4",
@@ -96,20 +96,20 @@ func TestBootcNodeCRD(t *testing.T) {
 			SoftRebootCapable: true,
 			Incompatible:      false,
 		},
-		Staged: &bootcv1alpha1.ImageInfo{
+		Staged: &bootcv1alpha2.ImageInfo{
 			Image:             testImageDigestRefA,
 			ImageDigest:       testDigestA,
 			SoftRebootCapable: true,
 		},
-		Rollback: &bootcv1alpha1.ImageInfo{
+		Rollback: &bootcv1alpha2.ImageInfo{
 			Image:       testImageDigestRefC,
 			ImageDigest: testDigestC,
 		},
 		Conditions: []metav1.Condition{
 			{
-				Type:               bootcv1alpha1.NodeIdle,
+				Type:               bootcv1alpha2.NodeIdle,
 				Status:             metav1.ConditionFalse,
-				Reason:             bootcv1alpha1.NodeReasonStaged,
+				Reason:             bootcv1alpha2.NodeReasonStaged,
 				Message:            "Image staged, awaiting desiredImageState: Booted",
 				LastTransitionTime: now,
 			},
