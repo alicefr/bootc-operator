@@ -81,6 +81,9 @@ spec:
         - containerPort: 8081
           name: health
           protocol: TCP
+        - containerPort: 9443
+          name: webhook
+          protocol: TCP
         securityContext:
           readOnlyRootFilesystem: true
           allowPrivilegeEscalation: false
@@ -108,7 +111,21 @@ spec:
           requests:
             cpu: 10m
             memory: 64Mi
-        volumeMounts: []
-      volumes: []
+        volumeMounts:
+        - name: webhook-certs
+          mountPath: /etc/bootc-operator/webhook-certs
+          readOnly: true
+      volumes:
+      - name: webhook-certs
+        secret:
+          secretName: webhook-cert
+          # The server needs the serving pair only, not the CA key. The
+          # Secret starts empty, so the files appear once it is filled.
+          optional: true
+          items:
+          - key: tls.crt
+            path: tls.crt
+          - key: tls.key
+            path: tls.key
       serviceAccountName: controller-manager
       terminationGracePeriodSeconds: 10

@@ -91,4 +91,13 @@ for bad in "pullSecretNamespaces=team-a" "pullSecretNamespaces={team-a,}" \
     "pullSecretNamespaces={Team-A}"; do
     if render --set "$bad" >/dev/null 2>&1; then fail "accepted --set $bad"; fi
 done
+
+# The webhook names are fixed so the CRDs chart can reference them from any
+# release, and the Deployment must mount the Secret by that name.
+manifests=$("$HELM" template other "$CHART_DIR" --namespace "$NS" --kube-version 1.34.0)
+got=$(echo "$manifests" | "$YQ" -N 'select(.kind == "Service" or .kind == "Secret") | .kind + "/" + .metadata.name')
+[ "$got" = "$(printf '%s\n' Secret/bootc-operator-webhook-cert Service/bootc-operator-webhook)" ] ||
+    fail "webhook objects [$got]"
+got=$(echo "$manifests" | "$YQ" -N 'select(.kind == "Deployment") | .spec.template.spec.volumes[].secret.secretName')
+[ "$got" = "bootc-operator-webhook-cert" ] || fail "controller mounts secret [$got]"
 echo "ok"

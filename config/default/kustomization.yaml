@@ -5,4 +5,5 @@ resources:
 - ../crd
 - ../rbac
 - ../manager
+- ../webhook
 - ../daemon

@@ -11,6 +11,12 @@ CRD_CHART_DIR="$REPO_ROOT/chart/bootc-operator-crds"
 CONFIG_DIR="$REPO_ROOT/config"
 YQ="${YQ:-yq}"
 
+# The webhook Service and Secret have fixed names, not derived from the
+# release, because the CRDs chart names the Service and may be installed from
+# a different release. They must match internal/webhook.
+WEBHOOK_SERVICE=bootc-operator-webhook
+WEBHOOK_CERT_SECRET=bootc-operator-webhook-cert
+
 command -v "$YQ" >/dev/null 2>&1 || { echo "error: yq required (run: make yq)" >&2; exit 1; }
 
 # --- CRDs (separate chart) ---
@@ -64,6 +70,7 @@ gen_workload() {
         .metadata.namespace = \"HELM_NAMESPACE\" |
         .spec.template.spec.serviceAccountName = \"HELM_FULLNAME-${name}\" |
         .spec.template.spec.containers[0].image = \"HELM_IMAGE\" |
+        (.spec.template.spec.volumes[] | select(.name == \"webhook-certs\") | .secret.secretName) = \"${WEBHOOK_CERT_SECRET}\" |
         del(.metadata.labels) |
         .metadata.labels.HELM_LABELS_PLACEHOLDER = true |
         del(.spec.template.spec.containers[0].volumeMounts | select(length == 0)) |
@@ -111,7 +118,6 @@ sed -i '/^          image: {{ include "bootc-operator\.image" \. }}/i\
           {{- end }}' "$CHART_DIR/templates/daemon-daemonset.yaml"
 echo "Synced workloads"
 
-# --- Bindings & ServiceAccounts ---
 # helm_sed: shared sed replacements for Helm placeholders.
 helm_sed() {
     sed \
@@ -119,6 +125,31 @@ helm_sed() {
         -e 's/HELM_NAMESPACE/{{ .Release.Namespace }}/g'
 }
 
+# --- Webhook Service and Secret ---
+# gen_fixed SOURCE OUTPUT NAME
+#   Like the other objects, but with a fixed name instead of one derived
+#   from the release.
+gen_fixed() {
+    local source="$1" output="$2" name="$3"
+
+    "$YQ" -I2 "
+        .metadata.name = \"${name}\" |
+        .metadata.namespace = \"HELM_NAMESPACE\" |
+        del(.metadata.labels) |
+        .metadata.labels.HELM_LABELS_PLACEHOLDER = true |
+        ... comments=\"\"
+    " "$source" | helm_sed | sed \
+        -e '/HELM_LABELS_PLACEHOLDER/c\    {{- include "bootc-operator.labels" . | nindent 4 }}' \
+    > "$output"
+}
+
+gen_fixed "$CONFIG_DIR/webhook/service.yaml" \
+    "$CHART_DIR/templates/webhook-service.yaml" "$WEBHOOK_SERVICE"
+gen_fixed "$CONFIG_DIR/webhook/secret.yaml" \
+    "$CHART_DIR/templates/webhook-secret.yaml" "$WEBHOOK_CERT_SECRET"
+echo "Synced webhook Service and Secret"
+
+# --- Bindings & ServiceAccounts ---
 # gen_binding SOURCE OUTPUT BINDING_NAME ROLE_KIND ROLE_SUFFIX SA_SUFFIX
 gen_binding() {
     local source="$1" output="$2" name="$3" role_kind="$4" role_suffix="$5" sa_suffix="$6"

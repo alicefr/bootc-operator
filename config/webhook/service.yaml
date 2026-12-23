@@ -1,0 +1,21 @@
+# The CRDs reach the conversion webhook through this Service. The name is
+# fixed by the prefix of config/default and must match webhook.ServiceName.
+apiVersion: v1
+kind: Service
+metadata:
+  name: webhook
+  namespace: system
+  labels:
+    app.kubernetes.io/name: bootc-operator
+    app.kubernetes.io/component: webhook
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  selector:
+    control-plane: controller-manager
+    app.kubernetes.io/name: bootc-operator
+    app.kubernetes.io/component: controller
+  ports:
+  - name: webhook
+    port: 443
+    protocol: TCP
+    targetPort: webhook

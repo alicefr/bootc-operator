@@ -19,6 +19,14 @@ rules:
 - apiGroups:
     - ""
   resourceNames:
+    - bootc-operator-webhook-cert
+  resources:
+    - secrets
+  verbs:
+    - update
+- apiGroups:
+    - ""
+  resourceNames:
     - bootc-pull-secrets
   resources:
     - secrets
