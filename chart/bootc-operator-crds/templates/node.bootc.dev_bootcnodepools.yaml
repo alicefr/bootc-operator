@@ -6,6 +6,17 @@ metadata:
     controller-gen.kubebuilder.io/version: v0.20.1
   name: bootcnodepools.node.bootc.dev
 spec:
+  conversion:
+    strategy: Webhook
+    webhook:
+      conversionReviewVersions:
+        - v1
+      clientConfig:
+        service:
+          name: bootc-operator-webhook
+          namespace: {{ default .Release.Namespace .Values.webhook.serviceNamespace }}
+          path: /convert
+          port: 443
   group: node.bootc.dev
   names:
     kind: BootcNodePool

@@ -7,3 +7,27 @@ resources:
 - ../manager
 - ../webhook
 - ../daemon
+
+# Convert between the served versions through the webhook in the manager.
+# The Service name is final because kustomize does not prefix it in a CRD, and
+# must match webhook.ServiceName. The CA bundle is left out on purpose: the
+# manager injects it and keeps it current, and it would otherwise be reset by
+# every apply.
+patches:
+- target:
+    group: apiextensions.k8s.io
+    kind: CustomResourceDefinition
+  patch: |-
+    - op: add
+      path: /spec/conversion
+      value:
+        strategy: Webhook
+        webhook:
+          conversionReviewVersions:
+          - v1
+          clientConfig:
+            service:
+              name: bootc-operator-webhook
+              namespace: system
+              path: /convert
+              port: 443

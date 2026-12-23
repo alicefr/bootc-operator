@@ -274,7 +274,9 @@ func startWebhook(
 	mgr, ready, err := webhook.NewManager(restConfig, webhook.Options{
 		Namespace:          namespace,
 		CertDir:            certDir,
+		Port:               webhook.Port,
 		HealthProbeAddress: probeAddr,
+		CRDNames:           webhook.CRDNames,
 	})
 	if err != nil {
 		setupLog.Error(err, "Failed to set up the webhook")

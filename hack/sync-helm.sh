@@ -20,8 +20,30 @@ WEBHOOK_CERT_SECRET=bootc-operator-webhook-cert
 command -v "$YQ" >/dev/null 2>&1 || { echo "error: yq required (run: make yq)" >&2; exit 1; }
 
 # --- CRDs (separate chart) ---
+# The CRDs convert between versions through the webhook in the operator
+# release. The CA bundle is left out: the manager injects it and keeps it
+# current, and it would otherwise be reset by every upgrade. The Service lives
+# in the operator's namespace, which is the release namespace unless the CRDs
+# are installed from a release in another namespace.
 mkdir -p "$CRD_CHART_DIR/templates"
-cp "$CONFIG_DIR"/crd/bases/*.yaml "$CRD_CHART_DIR/templates/"
+conversion=$(mktemp)
+trap 'rm -f "$conversion"' EXIT
+cat > "$conversion" <<CONVERSION
+  conversion:
+    strategy: Webhook
+    webhook:
+      conversionReviewVersions:
+        - v1
+      clientConfig:
+        service:
+          name: ${WEBHOOK_SERVICE}
+          namespace: {{ default .Release.Namespace .Values.webhook.serviceNamespace }}
+          path: /convert
+          port: 443
+CONVERSION
+for crd in "$CONFIG_DIR"/crd/bases/*.yaml; do
+    sed -e "/^spec:\$/r $conversion" "$crd" > "$CRD_CHART_DIR/templates/$(basename "$crd")"
+done
 # Remove generated CRDs from the old layout to avoid packaging them twice.
 rm -rf -- "$CHART_DIR/crds"
 echo "Synced CRDs"

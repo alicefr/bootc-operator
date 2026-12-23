@@ -100,4 +100,22 @@ got=$(echo "$manifests" | "$YQ" -N 'select(.kind == "Service" or .kind == "Secre
     fail "webhook objects [$got]"
 got=$(echo "$manifests" | "$YQ" -N 'select(.kind == "Deployment") | .spec.template.spec.volumes[].secret.secretName')
 [ "$got" = "bootc-operator-webhook-cert" ] || fail "controller mounts secret [$got]"
+
+# Every CRD converts through that Service, in the release namespace unless
+# told otherwise, and carries no CA bundle: the manager owns that field.
+check_conversion() {
+    local manifests="$1" want="$2" got
+    got=$(echo "$manifests" | "$YQ" -N 'select(.kind == "CustomResourceDefinition") |
+        .spec.conversion.strategy + " " +
+        .spec.conversion.webhook.clientConfig.service.namespace + "/" +
+        .spec.conversion.webhook.clientConfig.service.name + " " +
+        (.spec.conversion.webhook.clientConfig.caBundle // "none")')
+    [ "$got" = "$(printf '%s\n' "$want" "$want" "$want")" ] || fail "CRD conversion [$got], want [$want]"
+}
+render_crds() {
+    "$HELM" template test-crds "$CRD_CHART_DIR" --namespace "$NS" --kube-version 1.34.0 "$@"
+}
+check_conversion "$(render_crds)" "Webhook $NS/bootc-operator-webhook none"
+check_conversion "$(render_crds --set webhook.serviceNamespace=elsewhere)" \
+    "Webhook elsewhere/bootc-operator-webhook none"
 echo "ok"

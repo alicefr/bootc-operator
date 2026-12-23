@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package webhook keeps the serving certificate of the CRD conversion webhook
-// valid.
+// Package webhook serves the CRD conversion webhook and keeps its serving
+// certificate valid.
 package webhook
 
 import (
-	"errors"
 	"fmt"
-	"net/http"
 
 	"github.com/open-policy-agent/cert-controller/pkg/rotator"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -17,6 +15,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
+	crwebhook "sigs.k8s.io/controller-runtime/pkg/webhook"
 )
 
 const (
@@ -34,12 +33,28 @@ const (
 	// DefaultCertDir is where the certificate Secret is mounted.
 	DefaultCertDir = "/etc/bootc-operator/webhook-certs"
 
+	// Port is the port the webhook server listens on.
+	Port = 9443
+
 	caName         = "bootc-operator-webhook-ca"
 	caOrganization = "bootc-operator"
 )
 
+// CRDNames lists the CRDs that name the webhook for conversion and so need
+// its CA in their conversion config.
+var CRDNames = []string{
+	"bootcnodepools.node.bootc.dev",
+	"bootcnodes.node.bootc.dev",
+	"bootcoperatorconfigs.node.bootc.dev",
+}
+
 // The resource name in this rule must match CertSecretName.
 // +kubebuilder:rbac:groups="",namespace=system,resources=secrets,resourceNames=bootc-operator-webhook-cert,verbs=update
+
+// Watching cannot be restricted by name, but updating can; the names in the
+// second rule must match CRDNames.
+// +kubebuilder:rbac:groups=apiextensions.k8s.io,resources=customresourcedefinitions,verbs=get;list;watch
+// +kubebuilder:rbac:groups=apiextensions.k8s.io,resources=customresourcedefinitions,resourceNames=bootcnodepools.node.bootc.dev;bootcnodes.node.bootc.dev;bootcoperatorconfigs.node.bootc.dev,verbs=update
 
 // DNSNames returns the names the API server may use to reach the webhook
 // Service in the given namespace. The first is the name the API server
@@ -60,18 +75,36 @@ type Options struct {
 	// CertDir is where the certificate Secret is mounted.
 	CertDir string
 
+	// Port is the port the conversion server listens on.
+	Port int
+
 	// HealthProbeAddress is where to serve the liveness and readiness
-	// probes of the pod, or empty or "0" for none.
+	// probes of the pod, or empty or "0" for none. The probes belong here
+	// because the pod must be ready, and so in the Service, for the
+	// operator's own manager to start: see NewManager.
 	HealthProbeAddress string
+
+	// CRDNames are the CRDs that name the webhook for conversion and need
+	// its CA in their conversion config.
+	CRDNames []string
 }
 
 // NewManager returns a manager that only keeps the webhook certificate valid
-// and answers the pod's probes: it is ready once the certificate files are in
-// the cert directory, which is also when the returned channel is closed.
+// and serves conversions, and answers the pod's probes: it is ready once the
+// server is listening. The returned channel is closed once the certificate
+// files are present in the cert directory and the CA is published to the
+// CRDs.
 //
-// It is a manager of its own, to be started before the operator's. A manager
-// starts such runnables only after its caches have synced, and the operator's
-// caches will need the webhook this certificate is for.
+// It must be started before the operator's own manager and not be part of
+// it. Once the CRDs convert through the webhook, the operator's caches
+// cannot sync while any object is stored in an older version unless some
+// webhook answers, and a manager starts the rotation and the server only
+// after its caches have synced. Run in the same manager, the replicas of a
+// fresh upgrade would wait for each other forever.
+//
+// The probes are the webhook manager's, not the operator's, for the same
+// reason: a pod gets into the Service only once it is ready, and the
+// operator's manager cannot start before conversions work.
 //
 // Every replica runs it, not only the leader: each one needs the
 // certificate files in its own mount before it can serve conversions.
@@ -91,6 +124,10 @@ func NewManager(cfg *rest.Config, o Options) (ctrl.Manager, <-chan struct{}, err
 
 	names := DNSNames(o.Namespace)
 	ready := make(chan struct{})
+	webhooks := make([]rotator.WebhookInfo, 0, len(o.CRDNames))
+	for _, name := range o.CRDNames {
+		webhooks = append(webhooks, rotator.WebhookInfo{Name: name, Type: rotator.CRDConversion})
+	}
 	err = rotator.AddRotator(mgr, &rotator.CertRotator{
 		SecretKey:      types.NamespacedName{Namespace: o.Namespace, Name: CertSecretName},
 		CertDir:        o.CertDir,
@@ -99,6 +136,7 @@ func NewManager(cfg *rest.Config, o Options) (ctrl.Manager, <-chan struct{}, err
 		DNSName:        names[0],
 		ExtraDNSNames:  names[1:],
 		IsReady:        ready,
+		Webhooks:       webhooks,
 		// The server watches the files, so a refreshed certificate needs no
 		// restart.
 		RestartOnSecretRefresh: false,
@@ -107,23 +145,18 @@ func NewManager(cfg *rest.Config, o Options) (ctrl.Manager, <-chan struct{}, err
 		return nil, nil, fmt.Errorf("adding certificate rotator: %w", err)
 	}
 
+	server := &Server{
+		Options: crwebhook.Options{Port: o.Port, CertDir: o.CertDir},
+		Ready:   ready,
+	}
+	if err := mgr.Add(server); err != nil {
+		return nil, nil, fmt.Errorf("adding conversion server: %w", err)
+	}
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		return nil, nil, fmt.Errorf("adding health check: %w", err)
 	}
-	if err := mgr.AddReadyzCheck("webhook-certs", readyCheck(ready)); err != nil {
+	if err := mgr.AddReadyzCheck("conversion-server", server.StartedChecker()); err != nil {
 		return nil, nil, fmt.Errorf("adding ready check: %w", err)
 	}
 	return mgr, ready, nil
-}
-
-// readyCheck returns a check that fails until ready is closed.
-func readyCheck(ready <-chan struct{}) healthz.Checker {
-	return func(*http.Request) error {
-		select {
-		case <-ready:
-			return nil
-		default:
-			return errors.New("webhook certificates are not ready")
-		}
-	}
 }

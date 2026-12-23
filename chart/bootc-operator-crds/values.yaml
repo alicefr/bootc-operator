@@ -1,0 +1,5 @@
+webhook:
+  # Namespace of the operator's webhook Service. Defaults to the release
+  # namespace, which is right unless this chart is installed as a release of
+  # its own in a namespace other than the operator's.
+  serviceNamespace: ""
